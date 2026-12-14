@@ -6,7 +6,7 @@ Simule la position GPS de ton iPhone **depuis l'iPhone lui-même**, sans ordinat
 
 GPS Local fait sur l'iPhone ce que fait `pymobiledevice3 developer dvt simulate-location set` sur un ordinateur. Il utilise le service de simulation de position des outils développeur d'Apple. La position simulée s'applique à **tout l'iPhone**, donc à toutes les apps, tant que GPS Local reste ouvert ou en arrière-plan.
 
-**[⬇️ Télécharger la dernière version](../../releases/latest)**
+**[⬇️ Télécharger la dernière version](../../releases/latest)** · **[🪟 Tuto pour Windows](TUTO-WINDOWS.md)**
 
 ## Ce qu'il te faut
 
@@ -14,7 +14,7 @@ GPS Local fait sur l'iPhone ce que fait `pymobiledevice3 developer dvt simulate-
 |---|---|
 | iPhone | iOS 17 ou plus récent (testé sur iOS 27.3), **Mode développeur** activé (Réglages › Confidentialité et sécurité › Mode développeur) |
 | **LocalDevVPN** | Gratuit, à chercher sur l'App Store ([code source](https://github.com/jkcoxson/LocalDevVPN)). Il crée le tunnel local qui permet à l'app de parler à l'iPhone. |
-| Un Mac | **Une seule fois**, pour créer le fichier `GPSLocal-iPhone.plist` (voir plus bas). |
+| Un Mac ou un PC Windows | **Une seule fois**, pour créer le fichier `GPSLocal-iPhone.plist` (voir plus bas). Sur Windows, suis le [tuto Windows](TUTO-WINDOWS.md). |
 | [Sideloadly](https://sideloadly.io) ou AltStore | Pour installer l'IPA, qui n'est pas signée. |
 
 ## 1. Installer l'app
@@ -27,7 +27,11 @@ Avec un compte Apple gratuit, l'app doit être réinstallée tous les 7 jours (m
 
 ## 2. Obtenir le fichier `GPSLocal-iPhone.plist`
 
-L'app a besoin d'un fichier d'appairage pour avoir le droit d'utiliser les outils développeur de l'iPhone. Il se crée **une seule fois**, sur un Mac (Intel ou Apple Silicon), avec l'outil `gpslocal-pair` fourni dans la release.
+L'app a besoin d'un fichier d'appairage pour avoir le droit d'utiliser les outils développeur de l'iPhone. Il se crée **une seule fois**, sur un Mac (Intel ou Apple Silicon) ou un PC Windows, avec l'outil `gpslocal-pair` fourni dans la release.
+
+> 🪟 **Sur Windows**, suis plutôt le [tuto Windows](TUTO-WINDOWS.md) pas à pas.
+
+Sur Mac :
 
 1. **Branche l'iPhone au Mac en USB** et déverrouille-le.
    - Si c'est la première fois : ouvre le **Finder**, clique sur l'iPhone dans la barre latérale, puis touche **Se fier** sur l'iPhone et entre ton code.
