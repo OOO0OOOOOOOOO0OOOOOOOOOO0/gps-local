@@ -1,6 +1,8 @@
 // gpslocal-pair : crée GPSLocal-iPhone.plist pour l'app GPS Local.
 //
-// iPhone branché en USB, déverrouillé, et déjà « fié » à ce Mac.
+// Mac ou Windows. iPhone branché en USB, déverrouillé, et déjà « fié » à cet ordinateur.
+// Sous Windows, il faut le service Apple Mobile Device (installé avec
+// l'app « Appareils Apple » ou iTunes).
 // Le fichier contient :
 //   - un appairage Remote Pairing au nom d'hôte « GPSLocal » (clés privées !) ;
 //   - l'ECID de l'iPhone (pour faire signer l'image développeur par Apple) ;
@@ -12,7 +14,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#define TRUST_HINT "ouvre l'app Appareils Apple (ou iTunes) et touche « Se fier » sur l'iPhone"
+#else
 #include <sys/stat.h>
+#define TRUST_HINT "ouvre-le dans le Finder et touche « Se fier » sur l'iPhone"
+#endif
 
 #define HOST "GPSLocal"
 #define DEFAULT_PORT 49152
@@ -39,11 +47,19 @@ static void put_base64(FILE *f, const uint8_t *d, size_t n) {
 int main(int argc, char **argv) {
   const char *out = argc > 1 ? argv[1] : "GPSLocal-iPhone.plist";
   const char *want = argc > 2 ? argv[2] : NULL;
+#ifdef _WIN32
+  SetConsoleOutputCP(CP_UTF8);
+#endif
   idevice_init_logger(getenv("GPSLOCAL_DEBUG") ? Debug : ErrorLevel, Disabled, NULL);
 
   // 1. Trouver l'iPhone branché en USB.
   UsbmuxdConnectionHandle *mux = NULL;
+#ifdef _WIN32
+  if (fail("connexion au service Apple Mobile Device (installe l'app Appareils Apple ou iTunes)",
+           idevice_usbmuxd_new_default_connection(0, &mux))) return 1;
+#else
   if (fail("connexion à usbmuxd", idevice_usbmuxd_new_default_connection(0, &mux))) return 1;
+#endif
   UsbmuxdDeviceHandle **devices = NULL;
   int count = 0;
   if (fail("liste des appareils", idevice_usbmuxd_get_devices(mux, &devices, &count))) return 1;
@@ -69,8 +85,7 @@ int main(int argc, char **argv) {
 
   // 2. Lire l'ECID avec l'appairage existant entre ce Mac et l'iPhone.
   IdevicePairingFile *record = NULL;
-  if (fail("lecture de l'appairage du Mac (l'iPhone doit être « fié » à ce Mac : "
-           "ouvre-le dans le Finder et touche « Se fier » sur l'iPhone)",
+  if (fail("lecture de l'appairage (l'iPhone doit être « fié » à cet ordinateur : " TRUST_HINT ")",
            idevice_usbmuxd_get_pair_record(mux, udid, &record))) return 1;
   idevice_usbmuxd_connection_free(mux);
 
@@ -102,7 +117,9 @@ int main(int argc, char **argv) {
   if (fail("export de l'appairage", rp_pairing_file_to_bytes(rp, &rp_data, &rp_len))) return 1;
 
   // 4. Écrire le plist (lisible uniquement par toi : il contient des clés privées).
+#ifndef _WIN32
   umask(077);
+#endif
   FILE *f = fopen(out, "w");
   if (!f) { perror(out); return 1; }
   fprintf(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -119,12 +136,14 @@ int main(int argc, char **argv) {
              "</dict>\n</plist>\n",
           DEFAULT_PORT, udid);
   fclose(f);
+#ifndef _WIN32
   chmod(out, 0600);
+#endif
 
   idevice_data_free(rp_data, rp_len);
   rp_pairing_file_free(rp);
   idevice_provider_free(provider);
   idevice_string_free(udid);
-  printf("OK : %s créé. Envoie-le sur l'iPhone (AirDrop) et importe-le dans GPS Local.\n", out);
+  printf("OK : %s créé. Envoie-le sur l'iPhone et importe-le dans GPS Local.\n", out);
   return 0;
 }
