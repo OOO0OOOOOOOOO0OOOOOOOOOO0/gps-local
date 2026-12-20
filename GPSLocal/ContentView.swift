@@ -5,10 +5,12 @@ import UniformTypeIdentifiers
 @main
 struct GPSLocalApp: App {
     var body: some Scene {
-        WindowGroup { ContentView() }
-            .onOpenURL { url in
-                TailscaleShortcutManager.shared.handleURL(url)
-            }
+        WindowGroup {
+            ContentView()
+                .onOpenURL { url in
+                    TailscaleShortcutManager.shared.handleURL(url)
+                }
+        }
     }
 }
 
