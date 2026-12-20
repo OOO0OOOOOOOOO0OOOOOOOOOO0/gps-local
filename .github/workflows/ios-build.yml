@@ -35,7 +35,7 @@ jobs:
       - name: Compiler la bibliothèque idevice (Vendor/)
         run: |
           chmod +x build_idevice.sh
-          bash build_idevice.sh
+          zsh build_idevice.sh
 
       - name: Diagnostic Vendor/
         run: |
