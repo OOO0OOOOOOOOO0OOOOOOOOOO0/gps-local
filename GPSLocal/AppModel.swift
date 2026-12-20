@@ -79,6 +79,8 @@ final class AppModel: ObservableObject {
 
     /// Démarre le raccourci TS-Connect puis, si succès, lance le spoof après 1,5 s.
     /// En cas d'échec, logue et n' lance pas le spoof.
+    /// Inclut un retry avec backoff croissant sur l'ouverture du tunnel Remote Pairing
+    /// (le premier port peut timeout après un réveil / coupure VPN).
     func applyWithTailscale() async {
         await withCheckedContinuation { continuation in
             TailscaleShortcutManager.shared.runShortcut(named: "TS-Connect") { success in
@@ -89,9 +91,27 @@ final class AppModel: ObservableObject {
                 }
                 Task {
                     try? await Task.sleep(for: .seconds(1.5))
-                    await self.apply()
+                    await self.applyWithTunnelRetry(maxAttempts: 5)
                     continuation.resume()
                 }
+            }
+        }
+    }
+
+    /// Relance `apply()` jusqu'à `maxAttempts` fois avec un backoff croissant
+    /// (1s, 2s, 3s…) pour absorber les timeouts transitoires du tunnel.
+    private func applyWithTunnelRetry(maxAttempts: Int) async {
+        for attempt in 1...maxAttempts {
+            do {
+                try await self.apply()
+                return
+            } catch {
+                if attempt >= maxAttempts {
+                    self.append("⚠ Tunnel indisponible après \(maxAttempts) tentatives : \(error.localizedDescription)")
+                    return
+                }
+                self.append("Tentative \(attempt) échouée, nouvel essai dans \(attempt)s…")
+                try? await Task.sleep(for: .seconds(Double(attempt)))
             }
         }
     }
