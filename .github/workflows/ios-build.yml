@@ -44,7 +44,7 @@ jobs:
 
       - name: Compiler l'app (Release, iphoneos, non signée)
         run: |
-          set -eo pipefail
+          set -o pipefail
           xcodebuild -project GPSLocal.xcodeproj \
             -scheme GPSLocal \
             -configuration Release \
@@ -55,7 +55,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            build
+            build 2>&1 | tee xcodebuild.log || {
+              echo "=== ERREURS ==="
+              grep -E "error:|fatal error|ld:|clang: error|The following build commands failed" -A3 xcodebuild.log | head -80
+              exit 65
+            }
 
       - name: Créer l'IPA
         run: |
