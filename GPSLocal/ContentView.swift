@@ -8,7 +8,7 @@ struct GPSLocalApp: App {
         WindowGroup {
             ContentView()
                 .onOpenURL { url in
-                    TailscaleShortcutManager.shared.handleURL(url)
+                    LocalDevVPNHelper.shared.handleURL(url)
                 }
         }
     }
@@ -62,12 +62,12 @@ struct ContentView: View {
 
                     Section {
                         Button(model.isActive ? "Déplacer ici" : "Démarrer la simulation") {
-                            Task { await model.applyWithTailscale() }
+                            Task { await model.applyWithLocalDevVPN() }
                         }
                         .disabled(model.isBusy || !model.hasPairing)
                         if model.isActive {
                             Button("Arrêter (vraie position)", role: .destructive) {
-                                Task { await model.stopWithTailscale() }
+                                Task { await model.stop() }
                             }
                             .disabled(model.isBusy)
                         }
@@ -84,16 +84,6 @@ struct ContentView: View {
                         Button(model.hasPairing ? "Remplacer GPSLocal-iPhone.plist" : "Importer GPSLocal-iPhone.plist") {
                             showImporter = true
                         }
-                    }
-
-                    Section {
-                        Button(model.tailscaleInstalled ? "Ouvrir Tailscale" : "Installer Tailscale") {
-                            Task { model.activateTailscale() }
-                        }
-                    } header: {
-                        Text("Tailscale")
-                    } footer: {
-                        Text("Lance l'app Tailscale pour activer le tunnel depuis cette app. Nécessite l'app Tailscale installée (App Store sinon).")
                     }
 
                     if !model.log.isEmpty {

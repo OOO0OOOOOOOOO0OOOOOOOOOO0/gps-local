@@ -43,7 +43,6 @@
 	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>tailscale</string>
 		<string>shortcuts</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>

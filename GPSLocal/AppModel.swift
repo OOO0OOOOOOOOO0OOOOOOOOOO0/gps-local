@@ -1,6 +1,5 @@
 import Foundation
 import CoreLocation
-import UIKit
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -10,7 +9,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var hasPairing = PairingStore.load() != nil
     @Published private(set) var isActive = false
     @Published private(set) var isBusy = false
-    @Published private(set) var tailscaleInstalled = false
     @Published private(set) var log: [String] = []
 
     private let simulator = LocationSimulator()
@@ -19,10 +17,6 @@ final class AppModel: ObservableObject {
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-
-    init() {
-        tailscaleInstalled = UIApplication.shared.canOpenURL(URL(string: "tailscale://")!)
     }
 
     func append(_ line: String) {
@@ -77,15 +71,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Démarre le raccourci TS-Connect puis, si succès, lance le spoof après 1,5 s.
-    /// En cas d'échec, logue et n' lance pas le spoof.
-    /// Inclut un retry avec backoff croissant sur l'ouverture du tunnel Remote Pairing
-    /// (le premier port peut timeout après un réveil / coupure VPN).
-    func applyWithTailscale() async {
+    /// Ouvre le raccourci LDV-Open (LocalDevVPN), puis retry l'ouverture du tunnel
+    /// avec backoff croissant (1s, 2s, 3s, 4s, 5s = 15s cumulés max).
+    func applyWithLocalDevVPN() async {
         await withCheckedContinuation { continuation in
-            TailscaleShortcutManager.shared.runShortcut(named: "TS-Connect") { success in
+            LocalDevVPNHelper.shared.openLocalDevVPN { success in
                 guard success else {
-                    self.append("⚠️ Échec de TS-Connect : spoof annulé.")
+                    self.append("⚠️ Échec du raccourci LDV-Open : spoof annulé.")
                     continuation.resume()
                     return
                 }
@@ -99,7 +91,8 @@ final class AppModel: ObservableObject {
     }
 
     /// Relance `apply()` jusqu'à `maxAttempts` fois avec un backoff croissant
-    /// (1s, 2s, 3s…) pour absorber les timeouts transitoires du tunnel.
+    /// (1s, 2s, 3s, 4s, 5s) pour absorber les timeouts transitoires du tunnel
+    /// Remote Pairing après l'ouverture de LocalDevVPN.
     private func applyWithTunnelRetry(maxAttempts: Int) async {
         for attempt in 1...maxAttempts {
             do {
@@ -158,47 +151,6 @@ final class AppModel: ObservableObject {
         isActive = false
         isBusy = false
         append("Simulation arrêtée, vraie position rétablie.")
-    }
-
-    /// Arrête la simulation existante, puis déclenche le raccourci TS-Disconnect.
-    func stopWithTailscale() async {
-        await stop()
-        await withCheckedContinuation { continuation in
-            TailscaleShortcutManager.shared.runShortcut(named: "TS-Disconnect") { success in
-                if success {
-                    self.append("TS-Disconnect : tunnel Tailscale arrêté.")
-                } else {
-                    self.append("⚠️ Échec de TS-Disconnect.")
-                }
-                continuation.resume()
-            }
-        }
-    }
-
-    /// Lance l'app Tailscale pour activer/désactiver le tunnel.
-    /// Tailscale n'expose pas de lien profond pour basculer le tunnel
-    /// (position de sécurité), donc on ouvre l'app sur son écran principal
-    /// où l'utilisateur peut l'activer d'une touche. Si Tailscale n'est pas
-    /// installé, on ouvre sa page sur l'App Store.
-    func activateTailscale() {
-        guard let url = URL(string: "tailscale://") else { return }
-        if UIApplication.shared.canOpenURL(url) {
-            UIApplication.shared.open(url) { success in
-                if success {
-                    self.append("Tailscale lancé.")
-                } else {
-                    self.append("Impossible de lancer Tailscale.")
-                }
-            }
-        } else if let appStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037") {
-            UIApplication.shared.open(appStore) { success in
-                if success {
-                    self.append("Tailscale n'est pas installé : ouverture de l'App Store.")
-                } else {
-                    self.append("Impossible d'ouvrir l'App Store.")
-                }
-            }
-        }
     }
 
     /// Renvoie la position toutes les 30 s : garde la connexion active et
