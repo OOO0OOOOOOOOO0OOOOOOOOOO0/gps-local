@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="${0:A:h}"
 WORK="$HERE/.build-idevice"
 VENDOR="$HERE/Vendor"
-REV="${IDEVICE_REV:-main}"
+REV="${IDEVICE_REV:-master}"
 
 command -v cargo >/dev/null || { echo "Rust manquant : https://rustup.rs"; exit 1; }
 rustup target add aarch64-apple-ios

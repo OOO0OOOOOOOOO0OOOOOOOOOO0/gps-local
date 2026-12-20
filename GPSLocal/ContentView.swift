@@ -7,9 +7,6 @@ struct GPSLocalApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .onOpenURL { url in
-                    LocalDevVPNHelper.shared.handleURL(url)
-                }
         }
     }
 }
@@ -62,7 +59,7 @@ struct ContentView: View {
 
                     Section {
                         Button(model.isActive ? "Déplacer ici" : "Démarrer la simulation") {
-                            Task { await model.applyWithLocalDevVPN() }
+                            Task { await model.apply() }
                         }
                         .disabled(model.isBusy || !model.hasPairing)
                         if model.isActive {

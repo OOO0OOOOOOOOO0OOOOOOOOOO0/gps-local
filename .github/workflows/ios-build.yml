@@ -7,6 +7,9 @@ on:
   push:
     tags: ["v*"]
 
+env:
+  IDEVICE_REV: 49e95846aede47a819177fcd51fcfbf92f1087a1 # même version que l'outil Windows (format du plist identique)
+
 permissions:
   contents: write
 
@@ -85,14 +88,15 @@ jobs:
           body: |
             ## ${{ github.ref_name }}
 
-            **Nouveautés**
-            - Bouton **Tailscale** dans la section Appareil : lance l'app Tailscale depuis GPS Local (ou ouvre l'App Store si Tailscale n'est pas installé).
+            **Corrections**
+            - Le bouton **Démarrer la simulation** se connecte directement à l'iPhone : plus besoin du raccourci « LDV-Open ».
+            - L'app et l'outil Windows utilisent la même version d'idevice.
 
             **Installation**
             - Télécharge **GPSLocal.ipa** ci-dessous.
             - Installe via **Sideloadly** ou **AltStore** (IPA non signée).
             - Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton identifiant Apple.
 
-            Nécessite l'app **Tailscale** installée et **LocalDevVPN** connecté (10.7.0.1).
+            Nécessite **LocalDevVPN** connecté (10.7.0.1).
           draft: false
           prerelease: false

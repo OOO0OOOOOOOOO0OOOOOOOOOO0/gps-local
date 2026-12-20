@@ -71,44 +71,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Ouvre le raccourci LDV-Open (LocalDevVPN), puis retry l'ouverture du tunnel
-    /// avec backoff croissant (1s, 2s, 3s, 4s, 5s = 15s cumulés max).
-    func applyWithLocalDevVPN() async {
-        await withCheckedContinuation { continuation in
-            LocalDevVPNHelper.shared.openLocalDevVPN { success in
-                guard success else {
-                    self.append("⚠️ Échec du raccourci LDV-Open : spoof annulé.")
-                    continuation.resume()
-                    return
-                }
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    await self.applyWithTunnelRetry(maxAttempts: 5)
-                    continuation.resume()
-                }
-            }
-        }
-    }
-
-    /// Relance `apply()` jusqu'à `maxAttempts` fois avec un backoff croissant
-    /// (1s, 2s, 3s, 4s, 5s) pour absorber les timeouts transitoires du tunnel
-    /// Remote Pairing après l'ouverture de LocalDevVPN.
-    private func applyWithTunnelRetry(maxAttempts: Int) async {
-        for attempt in 1...maxAttempts {
-            do {
-                try await self.apply()
-                return
-            } catch {
-                if attempt >= maxAttempts {
-                    self.append("⚠ Tunnel indisponible après \(maxAttempts) tentatives : \(error.localizedDescription)")
-                    return
-                }
-                self.append("Tentative \(attempt) échouée, nouvel essai dans \(attempt)s…")
-                try? await Task.sleep(for: .seconds(Double(attempt)))
-            }
-        }
-    }
-
     /// Ouvre le tunnel sur le port connu ; s'il ne répond plus, essaie les
     /// ports Remote Pairing annoncés par Bonjour et retient celui qui marche.
     private func openTunnel(_ pairing: DevicePairing) async throws {
