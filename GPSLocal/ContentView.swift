@@ -81,10 +81,12 @@ struct ContentView: View {
                         }
                     }
 
-                    Section("Tailscale") {
+                    Section {
                         Button(model.tailscaleInstalled ? "Ouvrir Tailscale" : "Installer Tailscale") {
                             Task { model.activateTailscale() }
                         }
+                    } header: {
+                        Text("Tailscale")
                     } footer: {
                         Text("Lance l'app Tailscale pour activer le tunnel depuis cette app. Nécessite l'app Tailscale installée (App Store sinon).")
                     }
