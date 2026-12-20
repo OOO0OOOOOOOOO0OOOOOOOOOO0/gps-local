@@ -16,6 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Xcode version
+        shell: bash
+        run: |
+          sudo xcode-select -switch /Applications/Xcode_*.app 2>/dev/null || true
+          xcodebuild -version
+
       - name: Install Rust + cible iOS
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -25,14 +31,25 @@ jobs:
         shell: bash
         run: ./build_idevice.sh
 
+      - name: Diagnostic Vendor/
+        shell: bash
+        run: |
+          ls -la Vendor/
+          file Vendor/libidevice_ffi.a 2>/dev/null || true
+
       - name: Compiler l'app (Release, iphoneos, non signée)
         shell: bash
         run: |
+          set -x
           xcodebuild -project GPSLocal.xcodeproj \
             -target GPSLocal \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            VALIDATE_PRODUCT=NO \
             build
 
       - name: Créer l'IPA
