@@ -73,3 +73,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: GPSLocal.ipa
+          name: ${{ github.ref_name }}
+          body_name: ${{ github.ref_name }}
+          body: |
+            ## ${{ github.ref_name }}
+
+            **Nouveautés**
+            - Bouton **Tailscale** dans la section Appareil : lance l'app Tailscale depuis GPS Local (ou ouvre l'App Store si Tailscale n'est pas installé).
+
+            **Installation**
+            - Télécharge **GPSLocal.ipa** ci-dessous.
+            - Installe via **Sideloadly** ou **AltStore** (IPA non signée).
+            - Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton identifiant Apple.
+
+            Nécessite l'app **Tailscale** installée et **LocalDevVPN** connecté (10.7.0.1).
+          draft: false
+          prerelease: false
