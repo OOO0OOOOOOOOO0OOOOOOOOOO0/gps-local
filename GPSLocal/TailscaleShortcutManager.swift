@@ -43,7 +43,7 @@ public final class TailscaleShortcutManager {
     public func handleURL(_ url: URL) {
         guard url.scheme == "gpslocal" else { return }
 
-        let host = url.host()
+        let host = url.host
         switch host {
         case "shortcut-done":
             completionHandler?(true)
