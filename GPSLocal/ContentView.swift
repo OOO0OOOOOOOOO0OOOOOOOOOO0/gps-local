@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 struct GPSLocalApp: App {
     var body: some Scene {
         WindowGroup { ContentView() }
+            .onOpenURL { url in
+                TailscaleShortcutManager.shared.handleURL(url)
+            }
     }
 }
 
@@ -57,12 +60,12 @@ struct ContentView: View {
 
                     Section {
                         Button(model.isActive ? "Déplacer ici" : "Démarrer la simulation") {
-                            Task { await model.apply() }
+                            Task { await model.applyWithTailscale() }
                         }
                         .disabled(model.isBusy || !model.hasPairing)
                         if model.isActive {
                             Button("Arrêter (vraie position)", role: .destructive) {
-                                Task { await model.stop() }
+                                Task { await model.stopWithTailscale() }
                             }
                             .disabled(model.isBusy)
                         }

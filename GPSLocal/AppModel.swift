@@ -77,6 +77,25 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Démarre le raccourci TS-Connect puis, si succès, lance le spoof après 1,5 s.
+    /// En cas d'échec, logue et n' lance pas le spoof.
+    func applyWithTailscale() async {
+        await withCheckedContinuation { continuation in
+            TailscaleShortcutManager.shared.runShortcut(named: "TS-Connect") { success in
+                guard success else {
+                    self.append("⚠️ Échec de TS-Connect : spoof annulé.")
+                    continuation.resume()
+                    return
+                }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    await self.apply()
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
     /// Ouvre le tunnel sur le port connu ; s'il ne répond plus, essaie les
     /// ports Remote Pairing annoncés par Bonjour et retient celui qui marche.
     private func openTunnel(_ pairing: DevicePairing) async throws {
@@ -119,6 +138,21 @@ final class AppModel: ObservableObject {
         isActive = false
         isBusy = false
         append("Simulation arrêtée, vraie position rétablie.")
+    }
+
+    /// Arrête la simulation existante, puis déclenche le raccourci TS-Disconnect.
+    func stopWithTailscale() async {
+        await stop()
+        await withCheckedContinuation { continuation in
+            TailscaleShortcutManager.shared.runShortcut(named: "TS-Disconnect") { success in
+                if success {
+                    self.append("TS-Disconnect : tunnel Tailscale arrêté.")
+                } else {
+                    self.append("⚠️ Échec de TS-Disconnect.")
+                }
+                continuation.resume()
+            }
+        }
     }
 
     /// Lance l'app Tailscale pour activer/désactiver le tunnel.
