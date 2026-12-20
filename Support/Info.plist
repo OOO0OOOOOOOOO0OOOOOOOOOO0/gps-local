@@ -30,6 +30,10 @@
 	<array>
 		<string>_remotepairing._tcp</string>
 	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tailscale</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>GPS Local se connecte aux services développeur de cet iPhone à travers le tunnel LocalDevVPN (10.7.0.1) pour simuler la position.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

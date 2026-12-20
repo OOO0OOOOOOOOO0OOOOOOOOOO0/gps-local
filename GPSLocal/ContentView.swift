@@ -81,6 +81,14 @@ struct ContentView: View {
                         }
                     }
 
+                    Section("Tailscale") {
+                        Button(model.tailscaleInstalled ? "Ouvrir Tailscale" : "Installer Tailscale") {
+                            Task { model.activateTailscale() }
+                        }
+                    } footer: {
+                        Text("Lance l'app Tailscale pour activer le tunnel depuis cette app. Nécessite l'app Tailscale installée (App Store sinon).")
+                    }
+
                     if !model.log.isEmpty {
                         Section("Journal") {
                             ForEach(Array(model.log.suffix(15).enumerated().reversed()), id: \.offset) { _, line in

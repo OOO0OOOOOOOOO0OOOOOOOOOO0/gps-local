@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import UIKit
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -9,6 +10,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var hasPairing = PairingStore.load() != nil
     @Published private(set) var isActive = false
     @Published private(set) var isBusy = false
+    @Published private(set) var tailscaleInstalled = false
     @Published private(set) var log: [String] = []
 
     private let simulator = LocationSimulator()
@@ -17,6 +19,10 @@ final class AppModel: ObservableObject {
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    init() {
+        tailscaleInstalled = UIApplication.shared.canOpenURL(URL(string: "tailscale://")!)
     }
 
     func append(_ line: String) {
@@ -113,6 +119,32 @@ final class AppModel: ObservableObject {
         isActive = false
         isBusy = false
         append("Simulation arrêtée, vraie position rétablie.")
+    }
+
+    /// Lance l'app Tailscale pour activer/désactiver le tunnel.
+    /// Tailscale n'expose pas de lien profond pour basculer le tunnel
+    /// (position de sécurité), donc on ouvre l'app sur son écran principal
+    /// où l'utilisateur peut l'activer d'une touche. Si Tailscale n'est pas
+    /// installé, on ouvre sa page sur l'App Store.
+    func activateTailscale() {
+        guard let url = URL(string: "tailscale://") else { return }
+        if UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url) { success in
+                if success {
+                    self.append("Tailscale lancé.")
+                } else {
+                    self.append("Impossible de lancer Tailscale.")
+                }
+            }
+        } else if let appStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037") {
+            UIApplication.shared.open(appStore) { success in
+                if success {
+                    self.append("Tailscale n'est pas installé : ouverture de l'App Store.")
+                } else {
+                    self.append("Impossible d'ouvrir l'App Store.")
+                }
+            }
+        }
     }
 
     /// Renvoie la position toutes les 30 s : garde la connexion active et
