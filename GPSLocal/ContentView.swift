@@ -44,8 +44,7 @@ struct MapScreen: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var fullScreen = false
     @State private var query = ""
-    @State private var pressing = false
-    @State private var drops = 0
+    @State private var touch: CGPoint?
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -58,7 +57,6 @@ struct MapScreen: View {
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(fullScreen)
             .animation(.snappy, value: fullScreen)
-            .sensoryFeedback(.impact(weight: .medium), trigger: drops)
             .onAppear { camera = .region(region(for: model.coordinate)) }
         }
     }
@@ -73,17 +71,21 @@ struct MapScreen: View {
             }
             .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
             .mapControls { MapCompass(); MapScaleView() }
-            // Appui long : pose le pin et y met la position.
+            // Où le doigt s'est posé (connu dès le contact).
             .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.45)
-                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
                     .onChanged { value in
-                        guard !pressing, case .second(true, let drag?) = value,
-                              let c = proxy.convert(drag.startLocation, from: .local) else { return }
-                        pressing = true
+                        if touch == nil { touch = value.startLocation; Haptics.prepare() }
+                    }
+                    .onEnded { _ in touch = nil }
+            )
+            // Appui court (0,25 s) sans bouger : pose le pin tout de suite, doigt encore posé.
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+                    .onEnded { _ in
+                        guard let point = touch, let c = proxy.convert(point, from: .local) else { return }
                         drop(at: c)
                     }
-                    .onEnded { _ in pressing = false }
             )
             .ignoresSafeArea()
         }
@@ -136,8 +138,11 @@ struct MapScreen: View {
 
     private func drop(at c: CLLocationCoordinate2D) {
         searching = false
-        drops += 1
-        Task { await model.moveTo(c) }
+        Haptics.drop()
+        Task {
+            await model.moveTo(c)
+            if model.errorMessage == nil { Haptics.success() } else { Haptics.error() }
+        }
     }
 
     private func region(for c: CLLocationCoordinate2D) -> MKCoordinateRegion {
@@ -223,7 +228,7 @@ struct StatusCard: View {
                         .foregroundStyle(.red)
                         .textSelection(.enabled)
                 } else if !model.isActive && !model.isBusy {
-                    Text("Appui long sur la carte pour placer le pin et y mettre ta position.")
+                    Text("Garde le doigt un instant sur la carte pour placer le pin et y mettre ta position.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -258,6 +263,18 @@ struct RoundButton: View {
         .glass(Circle())
         .accessibilityLabel(label)
     }
+}
+
+/// Retours haptiques : un « toc » quand le pin se pose, puis réussite ou erreur.
+@MainActor
+enum Haptics {
+    private static let impact = UIImpactFeedbackGenerator(style: .heavy)
+    private static let notify = UINotificationFeedbackGenerator()
+
+    static func prepare() { impact.prepare(); notify.prepare() }
+    static func drop() { impact.impactOccurred(intensity: 1) }
+    static func success() { notify.notificationOccurred(.success) }
+    static func error() { notify.notificationOccurred(.error) }
 }
 
 extension View {

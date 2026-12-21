@@ -1,15 +1,10 @@
-## GPS Local 1.2.0
+## GPS Local 1.2.1
 
-**Nouvelle interface**
-- Deux onglets dans une barre en bas, en Liquid Glass : **Carte** et **Réglages**.
-- Carte en plein écran avec recherche, boutons **plein écran** et **recentrer** en verre.
-- **Appui long** sur la carte : le pin se pose et la position y est mise automatiquement (avec un retour haptique). La recherche fait pareil.
-- Pin vert quand la position est simulée, rouge sinon. Carte de statut en bas : état, coordonnées, **Arrêter**, et l'erreur avec quoi faire s'il y en a une.
-- Réglages : fichier d'appairage, IP du tunnel, coordonnées précises, journal (partageable) et crédits.
+- Le pin se pose beaucoup plus vite : un quart de seconde sans bouger le doigt suffit, et il tombe pendant que le doigt est encore posé (avant, il fallait souvent bouger ou lever le doigt).
+- Retour haptique : un « toc » quand le pin se pose, puis une vibration de réussite quand la position est appliquée (ou d'erreur si ça échoue). Marche aussi avec la recherche.
 
 **Installation**
-- Télécharge **GPSLocal.ipa** ci-dessous et installe-la avec **Sideloadly**, **AltStore** ou [Sideload Local](https://github.com/OOO0OOOOOOOOO0OOOOOOOOOO0/sideload-local).
-- Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton identifiant Apple.
+- Télécharge **GPSLocal.ipa** ci-dessous et installe-la avec **Sideloadly**, **AltStore** ou [Sideload Local](https://github.com/OOO0OOOOOOOOO0OOOOOOOOOO0/sideload-local) (qui te proposera de remplacer l'ancienne version).
 - Fichier d'appairage : `gpslocal-pair-macos.zip` (Mac) ou `gpslocal-pair-windows.zip` (PC), voir le README.
 
 Nécessite **LocalDevVPN** connecté (10.7.0.1).
