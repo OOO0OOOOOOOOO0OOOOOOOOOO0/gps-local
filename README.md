@@ -70,6 +70,8 @@ Chaque lancement de `gpslocal-pair` crée un nouvel appairage et **rend l'ancien
    - Si l'image développeur n'est pas montée (par exemple après un redémarrage), l'app la télécharge et la monte toute seule. Il faut être connecté à Internet.
 4. Un nouvel appui long déplace la position sans couper la connexion. **Arrêter** (en bas de la carte) rend la vraie position.
 5. Le bouton **plein écran** (en haut à droite) cache tout sauf la carte ; l'appui long y marche aussi.
+6. Le bouton **⭐** ouvre tes **favoris** et tes **positions récentes** ; le bouton **carte** change le style (standard, satellite, mixte).
+7. Dans la recherche, tu peux aussi coller des **coordonnées** (`48.8584, 2.2945`) ou un **lien Google Maps / Plans**. Touche les coordonnées de la carte du bas pour les **copier**.
 
 Le pin est **vert** quand la position est simulée, **rouge** sinon. En cas de problème, la carte du bas affiche l'erreur et quoi faire ; le détail est dans Réglages › Journal.
 

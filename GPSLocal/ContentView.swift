@@ -15,6 +15,7 @@ struct GPSLocalApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await model.refreshNow() } }
                 }
+                .sheet(item: $model.whatsNew) { info in WhatsNewView(info: info) }
         }
     }
 }
@@ -45,6 +46,9 @@ struct MapScreen: View {
     @State private var fullScreen = false
     @State private var query = ""
     @State private var touch: CGPoint?
+    @State private var results: [MKMapItem] = []
+    @State private var showPlaces = false
+    @AppStorage("mapStyle") private var mapStyle = 0
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -58,6 +62,13 @@ struct MapScreen: View {
             .statusBarHidden(fullScreen)
             .animation(.snappy, value: fullScreen)
             .onAppear { camera = .region(region(for: model.coordinate)) }
+            .sheet(isPresented: $showPlaces) {
+                PlacesSheet { c in
+                    withAnimation { camera = .region(region(for: c)) }
+                    drop(at: c)
+                }
+                .environmentObject(model)
+            }
         }
     }
 
@@ -69,7 +80,7 @@ struct MapScreen: View {
                 }
                 .annotationTitles(.hidden)
             }
-            .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+            .mapStyle(style)
             .mapControls { MapCompass(); MapScaleView() }
             // Où le doigt s'est posé (connu dès le contact).
             .simultaneousGesture(
@@ -94,7 +105,13 @@ struct MapScreen: View {
     private var overlays: some View {
         VStack(spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                if !fullScreen { searchBar.transition(.move(edge: .top).combined(with: .opacity)) }
+                if !fullScreen {
+                    VStack(spacing: 8) {
+                        searchBar
+                        if !results.isEmpty { resultsList }
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 Spacer(minLength: 0)
                 VStack(spacing: 10) {
                     RoundButton(systemImage: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
@@ -104,6 +121,15 @@ struct MapScreen: View {
                     }
                     RoundButton(systemImage: "location.viewfinder", label: "Recentrer sur le pin") {
                         withAnimation { camera = .region(region(for: model.coordinate)) }
+                    }
+                    if !fullScreen {
+                        RoundButton(systemImage: "star", label: "Favoris et récents") {
+                            searching = false
+                            showPlaces = true
+                        }
+                        RoundButton(systemImage: mapStyle == 0 ? "map" : mapStyle == 1 ? "globe.europe.africa.fill" : "square.2.layers.3d", label: "Style de carte") {
+                            mapStyle = (mapStyle + 1) % 3
+                        }
                     }
                 }
             }
@@ -121,13 +147,13 @@ struct MapScreen: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Rechercher un lieu", text: $query)
+            TextField("Lieu, adresse ou coordonnées", text: $query)
                 .focused($searching)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .onSubmit { Task { await search() } }
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                Button { query = ""; results = [] } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .accessibilityLabel("Effacer")
             }
         }
@@ -149,19 +175,63 @@ struct MapScreen: View {
         MKCoordinateRegion(center: c, latitudinalMeters: 2000, longitudinalMeters: 2000)
     }
 
-    /// Recherche : va au lieu trouvé, y pose le pin et y met la position.
+    private var style: MapStyle {
+        switch mapStyle {
+        case 1: return .imagery(elevation: .realistic)
+        case 2: return .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
+        default: return .standard(elevation: .realistic, pointsOfInterest: .excludingAll)
+        }
+    }
+
+    /// Résultats de recherche : on choisit le bon lieu.
+    private var resultsList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(results.prefix(6).enumerated()), id: \.offset) { index, item in
+                Button {
+                    go(to: item.placemark.coordinate)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name ?? "Lieu").font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                        if let address = item.placemark.title, address != item.name {
+                            Text(address).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if index < min(results.count, 6) - 1 { Divider().padding(.leading, 14) }
+            }
+        }
+        .glass(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func go(to c: CLLocationCoordinate2D) {
+        results = []
+        withAnimation { camera = .region(region(for: c)) }
+        drop(at: c)
+    }
+
+    /// Recherche : coordonnées ou lien collés (direct), sinon une liste de lieux.
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if let c = CoordinateParser.parse(text) {
+            model.append(String(format: "Coordonnées reconnues : %.6f, %.6f", c.latitude, c.longitude))
+            go(to: c)
+            return
+        }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
+        request.region = region(for: model.coordinate)
         do {
             let response = try await MKLocalSearch(request: request).start()
-            guard let item = response.mapItems.first else { model.append("Aucun résultat pour « \(text) »."); return }
-            let c = item.placemark.coordinate
-            withAnimation { camera = .region(region(for: c)) }
-            drop(at: c)
+            guard !response.mapItems.isEmpty else { results = []; model.append("Aucun résultat pour « \(text) »."); return }
+            if response.mapItems.count == 1 { go(to: response.mapItems[0].placemark.coordinate) } else { results = response.mapItems }
         } catch {
+            results = []
             model.append("Recherche : \(error.localizedDescription)")
         }
     }
@@ -185,6 +255,7 @@ struct Pin: View {
 struct StatusCard: View {
     @EnvironmentObject private var model: AppModel
     let openSettings: () -> Void
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -204,10 +275,20 @@ struct StatusCard: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.headline)
-                        Text(String(format: "%.5f, %.5f", model.latitude, model.longitude))
-                            .font(.caption.monospacedDigit())
+                        Button {
+                            UIPasteboard.general.string = String(format: "%.6f, %.6f", model.latitude, model.longitude)
+                            Haptics.success()
+                            copied = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(String(format: "%.5f, %.5f", model.latitude, model.longitude))
+                                    .font(.caption.monospacedDigit())
+                                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.caption2)
+                            }
                             .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Copier les coordonnées")
                     }
                     Spacer(minLength: 0)
                     if model.isActive {
@@ -228,7 +309,7 @@ struct StatusCard: View {
                         .foregroundStyle(.red)
                         .textSelection(.enabled)
                 } else if !model.isActive && !model.isBusy {
-                    Text("Garde le doigt un instant sur la carte pour placer le pin et y mettre ta position.")
+                    Text("Garde le doigt un instant sur la carte, cherche un lieu, ou colle des coordonnées.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -239,6 +320,11 @@ struct StatusCard: View {
         .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .animation(.snappy, value: model.isActive)
         .animation(.snappy, value: model.errorMessage)
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
     }
 
     private var title: String {

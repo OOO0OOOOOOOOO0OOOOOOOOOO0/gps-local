@@ -12,6 +12,64 @@ final class AppModel: ObservableObject {
     @Published private(set) var log: [String] = []
     /// Dernière erreur, avec le conseil qui va avec (carte de statut). Effacée au prochain succès.
     @Published private(set) var errorMessage: String?
+    /// Lieux favoris (nommés) et positions récentes.
+    @Published private(set) var favorites: [Place] = PlaceStore.load("favorites")
+    @Published private(set) var history: [Place] = PlaceStore.load("history")
+    /// Notes de la mise à jour qui vient d'être installée.
+    @Published var whatsNew: WhatsNew?
+
+    init() {
+        // Premier lancement d'une version plus récente : on montre ses notes, une seule fois.
+        let now = Self.version
+        if let previous = UserDefaults.standard.string(forKey: "lastSeenVersion"), ReleaseNotes.isNewer(now, than: previous) {
+            let notes = ReleaseNotes.between(previous, and: now)
+            if !notes.isEmpty { whatsNew = WhatsNew(from: previous, to: now, notes: notes) }
+        }
+        UserDefaults.standard.set(now, forKey: "lastSeenVersion")
+    }
+
+    // MARK: - Favoris et récents
+
+    func addFavorite(name: String, at c: CLLocationCoordinate2D) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let place = Place(name: trimmed.isEmpty ? String(format: "%.5f, %.5f", c.latitude, c.longitude) : trimmed,
+                          latitude: c.latitude, longitude: c.longitude)
+        favorites.removeAll { $0.distance(to: c) < 15 }
+        favorites.insert(place, at: 0)
+        PlaceStore.save(favorites, "favorites")
+        append("Favori ajouté : \(place.name)")
+    }
+
+    func removeFavorites(at offsets: IndexSet) {
+        favorites.remove(atOffsets: offsets)
+        PlaceStore.save(favorites, "favorites")
+    }
+
+    func moveFavorites(from source: IndexSet, to destination: Int) {
+        favorites.move(fromOffsets: source, toOffset: destination)
+        PlaceStore.save(favorites, "favorites")
+    }
+
+    func clearHistory() {
+        history = []
+        PlaceStore.save(history, "history")
+    }
+
+    /// Garde la position dans les récents (15 au plus, sans doublon à moins de 30 m), avec un nom lisible.
+    private func remember(_ c: CLLocationCoordinate2D) {
+        history.removeAll { $0.distance(to: c) < 30 }
+        let place = Place(name: String(format: "%.5f, %.5f", c.latitude, c.longitude), latitude: c.latitude, longitude: c.longitude)
+        history.insert(place, at: 0)
+        if history.count > 15 { history.removeLast(history.count - 15) }
+        PlaceStore.save(history, "history")
+        let id = place.id
+        Task {
+            let name = await PlaceNamer.name(for: c)
+            guard let i = history.firstIndex(where: { $0.id == id }) else { return }
+            history[i].name = name
+            PlaceStore.save(history, "history")
+        }
+    }
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }
     static var repository: String { Bundle.main.object(forInfoDictionaryKey: "GLRepository") as? String ?? "" }
@@ -68,6 +126,7 @@ final class AppModel: ObservableObject {
                     try await simulator.update(latitude: latitude, longitude: longitude)
                     append(String(format: "Position déplacée : %.6f, %.6f", latitude, longitude))
                     errorMessage = nil
+                    remember(coordinate)
                     return
                 } catch {
                     append("Connexion perdue, reconnexion…") // puis on repart de zéro ci-dessous
@@ -81,6 +140,7 @@ final class AppModel: ObservableObject {
             }
             startRefresh()
             errorMessage = nil
+            remember(coordinate)
             append(String(format: "Position simulée : %.6f, %.6f", latitude, longitude))
         } catch {
             await simulator.disconnect()

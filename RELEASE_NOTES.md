@@ -1,10 +1,10 @@
-## GPS Local 1.2.1
+## GPS Local 1.3.0
 
-- Le pin se pose beaucoup plus vite : un quart de seconde sans bouger le doigt suffit, et il tombe pendant que le doigt est encore posé (avant, il fallait souvent bouger ou lever le doigt).
-- Retour haptique : un « toc » quand le pin se pose, puis une vibration de réussite quand la position est appliquée (ou d'erreur si ça échoue). Marche aussi avec la recherche.
+- **Favoris** : garde un lieu (bouton ⭐ sur la carte) et reviens-y d'un geste.
+- **Récents** : les dernières positions utilisées, avec le nom de la rue et de la ville.
+- **Recherche** : liste de résultats à choisir ; colle des coordonnées (`48.8584, 2.2945`) ou un lien Google Maps / Plans.
+- **Style de carte** : standard, satellite ou mixte.
+- **Copier les coordonnées** en touchant celles de la carte du bas.
+- Notes de version courtes après chaque mise à jour.
 
-**Installation**
-- Télécharge **GPSLocal.ipa** ci-dessous et installe-la avec **Sideloadly**, **AltStore** ou [Sideload Local](https://github.com/y331z/sideload-local) (qui te proposera de remplacer l'ancienne version).
-- Fichier d'appairage : `gpslocal-pair-macos.zip` (Mac) ou `gpslocal-pair-windows.zip` (PC), voir le README.
-
-Nécessite **LocalDevVPN** connecté (10.7.0.1).
+**Installation** : `GPSLocal.ipa` avec [Sideload Local](https://github.com/y331z/sideload-local), Sideloadly ou AltStore. Nécessite **LocalDevVPN** connecté (10.7.0.1).
