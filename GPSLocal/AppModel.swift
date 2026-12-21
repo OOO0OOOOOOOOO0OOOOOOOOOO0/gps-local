@@ -10,6 +10,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var isActive = false
     @Published private(set) var isBusy = false
     @Published private(set) var log: [String] = []
+    /// Dernière erreur, avec le conseil qui va avec (carte de statut). Effacée au prochain succès.
+    @Published private(set) var errorMessage: String?
+
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }
+    static var repository: String { Bundle.main.object(forInfoDictionaryKey: "GLRepository") as? String ?? "" }
+    static var author: String { String(repository.split(separator: "/").first ?? "") }
 
     private let simulator = LocationSimulator()
     private let keepAlive = KeepAlive()
@@ -36,11 +42,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Pose le pin à cet endroit et y met la position (appui long, recherche).
+    func moveTo(_ c: CLLocationCoordinate2D) async {
+        latitude = c.latitude
+        longitude = c.longitude
+        await apply()
+    }
+
     /// Démarre la simulation, ou déplace la position si elle tourne déjà.
     func apply() async {
         guard !isBusy else { return }
         guard CLLocationCoordinate2DIsValid(coordinate) else { append("Coordonnées invalides."); return }
-        guard let pairing = PairingStore.load() else { append("Importe d'abord le fichier GPSLocal-iPhone.plist."); return }
+        guard let pairing = PairingStore.load() else {
+            append("Importe d'abord le fichier GPSLocal-iPhone.plist.")
+            errorMessage = "Importe GPSLocal-iPhone.plist dans Réglages pour commencer."
+            return
+        }
         isBusy = true
         defer { isBusy = false }
         save()
@@ -50,6 +67,7 @@ final class AppModel: ObservableObject {
                 do {
                     try await simulator.update(latitude: latitude, longitude: longitude)
                     append(String(format: "Position déplacée : %.6f, %.6f", latitude, longitude))
+                    errorMessage = nil
                     return
                 } catch {
                     append("Connexion perdue, reconnexion…") // puis on repart de zéro ci-dessous
@@ -62,6 +80,7 @@ final class AppModel: ObservableObject {
                 append("→ Localisation refusée pour GPS Local : en arrière-plan, iOS fermera l'app et rétablira la vraie position. Autorise-la dans Réglages › GPS Local › Position.")
             }
             startRefresh()
+            errorMessage = nil
             append(String(format: "Position simulée : %.6f, %.6f", latitude, longitude))
         } catch {
             await simulator.disconnect()
@@ -108,17 +127,22 @@ final class AppModel: ObservableObject {
     private func report(_ error: Error) {
         let text = error.localizedDescription
         append("Erreur : \(text)")
+        let hint: String?
         if text.contains("PermissionDenied") || text.contains("not permitted") {
-            append("→ Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie.")
+            hint = "Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie."
         } else if text.contains("Adresse IP invalide") {
-            append("→ Dans Appareil, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1.")
+            hint = "Dans Réglages › Connexion, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1."
         } else if text.contains("TimedOut") || text.contains("nreachable") || text.contains("ConnectionRefused") {
-            append("→ Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1).")
+            hint = "Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1)."
         } else if text.contains("Tunnel Remote Pairing") {
-            append("→ L'iPhone ne reconnaît plus GPSLocal-iPhone.plist (réinitialisation, mise à jour, autre ordinateur). Branche-le au Mac ou au PC, touche « Se fier », recrée le fichier avec gpslocal-pair et réimporte-le.")
+            hint = "L'iPhone ne reconnaît plus GPSLocal-iPhone.plist (réinitialisation, mise à jour, autre ordinateur). Branche-le au Mac ou au PC, touche « Se fier », recrée le fichier avec gpslocal-pair et réimporte-le."
         } else if text.contains("Montage") || text.contains("badServerResponse") || text.contains("NSURLErrorDomain") {
-            append("→ L'image développeur n'a pas pu être téléchargée ou montée : vérifie la connexion Internet et que le Mode développeur est activé.")
+            hint = "L'image développeur n'a pas pu être téléchargée ou montée : vérifie la connexion Internet et que le Mode développeur est activé."
+        } else {
+            hint = nil
         }
+        if let hint { append("→ " + hint) }
+        errorMessage = hint ?? text
     }
 
     func stop() async {
@@ -130,6 +154,7 @@ final class AppModel: ObservableObject {
         keepAlive.stop()
         isActive = false
         isBusy = false
+        errorMessage = nil
         append("Simulation arrêtée, vraie position rétablie.")
     }
 
@@ -158,6 +183,7 @@ final class AppModel: ObservableObject {
             append("Connexion perdue, reconnexion…")
             do {
                 try await connectAndStart(pairing)
+                errorMessage = nil
                 append("Reconnecté.")
             } catch {
                 await simulator.disconnect()
@@ -167,7 +193,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func save() {
+    func save() {
         deviceIP = deviceIP.trimmingCharacters(in: .whitespacesAndNewlines)
         if deviceIP.isEmpty { deviceIP = "10.7.0.1" }
         UserDefaults.standard.set(latitude, forKey: "lat")

@@ -64,12 +64,14 @@ Chaque lancement de `gpslocal-pair` crée un nouvel appairage et **rend l'ancien
 ## 3. Utiliser GPS Local
 
 1. Ouvre **LocalDevVPN** et connecte-le. Déconnecte les autres VPN (Mullvad, Proton…).
-2. Ouvre **GPS Local** et touche **Importer GPSLocal-iPhone.plist** (une seule fois).
-3. Choisis un point : touche la carte, cherche une adresse ou tape la latitude et la longitude.
-4. Touche **Démarrer la simulation**.
+2. Ouvre **GPS Local**, va dans l'onglet **Réglages** et touche **Importer GPSLocal-iPhone.plist** (une seule fois).
+3. Dans l'onglet **Carte**, fais un **appui long** à l'endroit voulu : le pin se pose et ta position y est mise tout de suite. Tu peux aussi chercher un lieu en haut de la carte (même effet), ou taper des coordonnées précises dans Réglages.
    - La première fois, iOS demande l'accès au **réseau local** et à la **localisation** : accepte les deux.
    - Si l'image développeur n'est pas montée (par exemple après un redémarrage), l'app la télécharge et la monte toute seule. Il faut être connecté à Internet.
-5. **Déplacer ici** change la position sans couper la connexion. **Arrêter** rend la vraie position.
+4. Un nouvel appui long déplace la position sans couper la connexion. **Arrêter** (en bas de la carte) rend la vraie position.
+5. Le bouton **plein écran** (en haut à droite) cache tout sauf la carte ; l'appui long y marche aussi.
+
+Le pin est **vert** quand la position est simulée, **rouge** sinon. En cas de problème, la carte du bas affiche l'erreur et quoi faire ; le détail est dans Réglages › Journal.
 
 Si tu fermes GPS Local depuis le sélecteur d'apps, iOS rétablit la vraie position.
 
