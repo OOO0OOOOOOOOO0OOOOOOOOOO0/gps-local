@@ -48,11 +48,16 @@ jobs:
       - name: Compiler l'app (Release, iphoneos, non signée)
         run: |
           set +e
+          # Version affichée dans l'app = celle du tag (v1.2.3 -> 1.2.3).
+          VERSION_ARGS=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION_ARGS=(MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
+          fi
           xcodebuild -project GPSLocal.xcodeproj -scheme GPSLocal \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build > xcodebuild.log 2>&1
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" "${VERSION_ARGS[@]}" build > xcodebuild.log 2>&1
           code=$?
           grep -E "error:" xcodebuild.log | sort -u | head -30 | while read -r l; do echo "::error::$l"; done
           exit $code
@@ -83,20 +88,40 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: GPSLocal.ipa
-          name: ${{ github.ref_name }}
-          body_name: ${{ github.ref_name }}
-          body: |
-            ## ${{ github.ref_name }}
-
-            **Corrections**
-            - Le bouton **Démarrer la simulation** se connecte directement à l'iPhone : plus besoin du raccourci « LDV-Open ».
-            - L'app et l'outil Windows utilisent la même version d'idevice.
-
-            **Installation**
-            - Télécharge **GPSLocal.ipa** ci-dessous.
-            - Installe via **Sideloadly** ou **AltStore** (IPA non signée).
-            - Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton identifiant Apple.
-
-            Nécessite **LocalDevVPN** connecté (10.7.0.1).
+          name: GPS Local ${{ github.ref_name }}
+          # Notes de version tenues à jour dans le dépôt (une par version).
+          body_path: RELEASE_NOTES.md
           draft: false
           prerelease: false
+
+  # Outil d'appairage pour Mac (Intel + Apple Silicon), attendu par le README
+  # dans chaque release sous le nom gpslocal-pair-macos.zip.
+  mac-tool:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust + cibles Mac
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+
+      - name: Compiler gpslocal-pair (universel)
+        run: |
+          zsh tools/gpslocal-pair/build.sh
+          lipo -info tools/gpslocal-pair/gpslocal-pair
+          cd tools/gpslocal-pair && zip -q ../../gpslocal-pair-macos.zip gpslocal-pair
+
+      - name: Uploader en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpslocal-pair-macos
+          path: gpslocal-pair-macos.zip
+
+      - name: Ajouter à la release (si tag v*)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "GPS Local $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md || true
+          gh release upload "$GITHUB_REF_NAME" gpslocal-pair-macos.zip --clobber

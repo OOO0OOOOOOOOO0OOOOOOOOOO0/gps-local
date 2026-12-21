@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="${0:A:h}"
 WORK="$HERE/.build-idevice"
 VENDOR="$HERE/Vendor"
-REV="${IDEVICE_REV:-master}"
+REV="${IDEVICE_REV:-49e95846aede47a819177fcd51fcfbf92f1087a1}" # même version que la CI (format du plist identique)
 
 command -v cargo >/dev/null || { echo "Rust manquant : https://rustup.rs"; exit 1; }
 rustup target add aarch64-apple-ios

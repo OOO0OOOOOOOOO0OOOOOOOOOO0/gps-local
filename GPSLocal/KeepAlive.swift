@@ -14,6 +14,12 @@ final class KeepAlive: NSObject, CLLocationManagerDelegate {
         manager.pausesLocationUpdatesAutomatically = false
     }
 
+    /// L'utilisateur a refusé la localisation : l'app ne restera pas en arrière-plan.
+    var isDenied: Bool {
+        let status = manager.authorizationStatus
+        return status == .denied || status == .restricted
+    }
+
     func start() {
         manager.requestWhenInUseAuthorization()
         manager.allowsBackgroundLocationUpdates = true

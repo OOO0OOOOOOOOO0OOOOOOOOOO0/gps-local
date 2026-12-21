@@ -9,9 +9,11 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HERE/.build/target}"
 export MACOSX_DEPLOYMENT_TARGET=12.0
 
 command -v cargo >/dev/null || { echo "Rust manquant : https://rustup.rs"; exit 1; }
+REV="${IDEVICE_REV:-49e95846aede47a819177fcd51fcfbf92f1087a1}" # même version que l'app et la CI
 if [[ ! -d "$SRC" ]]; then
-  git clone --depth 1 https://github.com/jkcoxson/idevice.git "$SRC"
+  git clone https://github.com/jkcoxson/idevice.git "$SRC"
 fi
+git -C "$SRC" fetch -q --depth 1 origin "$REV" && git -C "$SRC" checkout -q FETCH_HEAD
 
 mkdir -p "$HERE/.build"
 FEATURES="ring,tcp,usbmuxd,core_device_proxy,tunnel_tcp_stack,rsd"

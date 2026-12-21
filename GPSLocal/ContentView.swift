@@ -13,6 +13,7 @@ struct GPSLocalApp: App {
 
 struct ContentView: View {
     @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var camera: MapCameraPosition = .automatic
     @State private var query = ""
     @State private var showImporter = false
@@ -76,6 +77,8 @@ struct ContentView: View {
                         LabeledContent("IP (tunnel)") {
                             TextField("10.7.0.1", text: $model.deviceIP)
                                 .keyboardType(.numbersAndPunctuation)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
                                 .multilineTextAlignment(.trailing)
                         }
                         Button(model.hasPairing ? "Remplacer GPSLocal-iPhone.plist" : "Importer GPSLocal-iPhone.plist") {
@@ -100,6 +103,10 @@ struct ContentView: View {
                 if case let .success(url) = result { model.importPairing(url) }
             }
             .onAppear { camera = .region(region(for: model.coordinate)) }
+            // De retour au premier plan : reconnecte tout de suite si le tunnel a sauté.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await model.refreshNow() } }
+            }
         }
     }
 
@@ -108,6 +115,7 @@ struct ContentView: View {
     }
 
     private func search() async {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query

@@ -38,6 +38,7 @@ final class AppModel: ObservableObject {
 
     /// Démarre la simulation, ou déplace la position si elle tourne déjà.
     func apply() async {
+        guard !isBusy else { return }
         guard CLLocationCoordinate2DIsValid(coordinate) else { append("Coordonnées invalides."); return }
         guard let pairing = PairingStore.load() else { append("Importe d'abord le fichier GPSLocal-iPhone.plist."); return }
         isBusy = true
@@ -46,29 +47,41 @@ final class AppModel: ObservableObject {
 
         do {
             if isActive {
-                try await simulator.update(latitude: latitude, longitude: longitude)
-                append(String(format: "Position déplacée : %.6f, %.6f", latitude, longitude))
-                return
+                do {
+                    try await simulator.update(latitude: latitude, longitude: longitude)
+                    append(String(format: "Position déplacée : %.6f, %.6f", latitude, longitude))
+                    return
+                } catch {
+                    append("Connexion perdue, reconnexion…") // puis on repart de zéro ci-dessous
+                }
             }
-            append("Ouverture du tunnel Remote Pairing…")
-            try await openTunnel(pairing)
-            append("Vérification de l'image développeur…")
-            if !(try await simulator.isDeveloperImageMounted()) {
-                let files = try await DeveloperImageStore.load(log: { [weak self] in self?.append($0) })
-                append("Montage de l'image développeur…")
-                try await simulator.mountDeveloperImage(files: files, ecid: pairing.ecid)
-                try await openTunnel(pairing) // pour voir les services de l'image
-            }
-            append("Connexion aux services développeur…")
-            try await simulator.startSimulation(latitude: latitude, longitude: longitude)
+            try await connectAndStart(pairing)
             isActive = true
             keepAlive.start()
+            if keepAlive.isDenied {
+                append("→ Localisation refusée pour GPS Local : en arrière-plan, iOS fermera l'app et rétablira la vraie position. Autorise-la dans Réglages › GPS Local › Position.")
+            }
             startRefresh()
             append(String(format: "Position simulée : %.6f, %.6f", latitude, longitude))
         } catch {
             await simulator.disconnect()
             report(error)
         }
+    }
+
+    /// Tunnel, image développeur (remontée si l'iPhone a redémarré), puis simulation.
+    private func connectAndStart(_ pairing: DevicePairing) async throws {
+        append("Ouverture du tunnel Remote Pairing…")
+        try await openTunnel(pairing)
+        append("Vérification de l'image développeur…")
+        if !(try await simulator.isDeveloperImageMounted()) {
+            let files = try await DeveloperImageStore.load(log: { [weak self] in self?.append($0) })
+            append("Montage de l'image développeur…")
+            try await simulator.mountDeveloperImage(files: files, ecid: pairing.ecid)
+            try await openTunnel(pairing) // pour voir les services de l'image
+        }
+        append("Connexion aux services développeur…")
+        try await simulator.startSimulation(latitude: latitude, longitude: longitude)
     }
 
     /// Ouvre le tunnel sur le port connu ; s'il ne répond plus, essaie les
@@ -97,14 +110,19 @@ final class AppModel: ObservableObject {
         append("Erreur : \(text)")
         if text.contains("PermissionDenied") || text.contains("not permitted") {
             append("→ Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie.")
+        } else if text.contains("Adresse IP invalide") {
+            append("→ Dans Appareil, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1.")
         } else if text.contains("TimedOut") || text.contains("nreachable") || text.contains("ConnectionRefused") {
             append("→ Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1).")
         } else if text.contains("Tunnel Remote Pairing") {
-            append("→ Si l'iPhone a été réappairé ou réinitialisé, recrée GPSLocal-iPhone.plist depuis le Mac.")
+            append("→ L'iPhone ne reconnaît plus GPSLocal-iPhone.plist (réinitialisation, mise à jour, autre ordinateur). Branche-le au Mac ou au PC, touche « Se fier », recrée le fichier avec gpslocal-pair et réimporte-le.")
+        } else if text.contains("Montage") || text.contains("badServerResponse") || text.contains("NSURLErrorDomain") {
+            append("→ L'image développeur n'a pas pu être téléchargée ou montée : vérifie la connexion Internet et que le Mode développeur est activé.")
         }
     }
 
     func stop() async {
+        guard !isBusy else { return }
         refreshTask?.cancel()
         refreshTask = nil
         isBusy = true
@@ -122,25 +140,36 @@ final class AppModel: ObservableObject {
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
-                guard let self, self.isActive, !self.isBusy else { continue }
-                do {
-                    try await self.simulator.update(latitude: self.latitude, longitude: self.longitude)
-                } catch {
-                    self.append("Connexion perdue, reconnexion…")
-                    guard let pairing = PairingStore.load() else { continue }
-                    do {
-                        try await self.openTunnel(pairing)
-                        try await self.simulator.startSimulation(latitude: self.latitude, longitude: self.longitude)
-                        self.append("Reconnecté.")
-                    } catch {
-                        self.append("Échec : \(error.localizedDescription)")
-                    }
-                }
+                guard let self, !Task.isCancelled else { return }
+                await self.refreshNow()
+            }
+        }
+    }
+
+    /// Renvoie la position tout de suite et reconnecte si besoin (retour au premier plan, minuterie).
+    func refreshNow() async {
+        guard isActive, !isBusy else { return }
+        do {
+            try await simulator.update(latitude: latitude, longitude: longitude)
+        } catch {
+            guard let pairing = PairingStore.load() else { return }
+            isBusy = true
+            defer { isBusy = false }
+            append("Connexion perdue, reconnexion…")
+            do {
+                try await connectAndStart(pairing)
+                append("Reconnecté.")
+            } catch {
+                await simulator.disconnect()
+                report(error)
+                append("Nouvel essai dans 30 s.")
             }
         }
     }
 
     private func save() {
+        deviceIP = deviceIP.trimmingCharacters(in: .whitespacesAndNewlines)
+        if deviceIP.isEmpty { deviceIP = "10.7.0.1" }
         UserDefaults.standard.set(latitude, forKey: "lat")
         UserDefaults.standard.set(longitude, forKey: "lon")
         UserDefaults.standard.set(deviceIP, forKey: "ip")
