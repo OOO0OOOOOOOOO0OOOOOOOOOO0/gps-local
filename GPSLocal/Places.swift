@@ -95,7 +95,7 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
-        ReleaseNote(version: "1.3.6",
+        ReleaseNote(version: "1.3.7",
                     new: ["Détection du Wi‑Fi : sans Wi‑Fi, fenêtre « Connexion impossible » avec un bouton Réglages Wi‑Fi.",
                           "Simulation coupée sans Wi‑Fi : elle reprend toute seule dès que le Wi‑Fi revient.",
                           "Réglages › Connexion : état du réseau et accès aux réglages Wi‑Fi."],

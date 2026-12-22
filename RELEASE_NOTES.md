@@ -1,4 +1,4 @@
-## GPS Local 1.3.6
+## GPS Local 1.3.7
 
 **Nouveautés**
 - LocalDevVPN ne marche qu'en Wi‑Fi : GPS Local suit maintenant l'état du réseau. Sans Wi‑Fi, démarrer affiche « Connexion impossible : Wi‑Fi requis » avec un bouton **Réglages Wi‑Fi**.
