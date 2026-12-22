@@ -25,6 +25,10 @@ final class AppModel: ObservableObject {
             let notes = ReleaseNotes.between(previous, and: now)
             if !notes.isEmpty { whatsNew = WhatsNew(from: previous, to: now, notes: notes) }
         }
+        if UserDefaults.standard.string(forKey: "lastSeenVersion") != now {
+            // La recherche de ports des versions 1.3.1 et 1.3.2 a pu retenir un mauvais port.
+            UserDefaults.standard.removeObject(forKey: "rpPort")
+        }
         UserDefaults.standard.set(now, forKey: "lastSeenVersion")
     }
 
@@ -180,21 +184,7 @@ final class AppModel: ObservableObject {
                     return
                 }
             }
-            // Pas de Bonjour (données mobiles, pas de Wi‑Fi) : on cherche le port à travers le tunnel.
-            let text = firstError.localizedDescription
-            guard text.contains("Refused") || text.contains("refused") else { throw firstError }
-            append("Port \(known) fermé : recherche du port de l'iPhone à travers le tunnel…")
-            let open = await PortScanner.openPorts(host: deviceIP, skip: Set(others + [known]))
-            append(open.isEmpty ? "Aucun port ouvert trouvé." : "Port(s) ouvert(s) : \(open.map(String.init).joined(separator: ", "))")
-            for port in open.prefix(4) {
-                append("Essai du port \(port)…")
-                if (try? await simulator.connect(ip: deviceIP, port: port, remotePairing: pairing.remotePairing)) != nil {
-                    UserDefaults.standard.set(Int(port), forKey: "rpPort")
-                    append("Port de l'iPhone retrouvé : \(port).")
-                    return
-                }
-            }
-            throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: "PortIntrouvable : LocalDevVPN est connecté, mais l'iPhone n'écoute sur aucun port d'appairage."])
+            throw firstError
         }
     }
 
@@ -206,12 +196,10 @@ final class AppModel: ObservableObject {
             hint = "Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie."
         } else if text.contains("Adresse IP invalide") {
             hint = "Dans Réglages › Connexion, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1."
-        } else if text.contains("PortIntrouvable") {
-            hint = "LocalDevVPN marche, mais le service d'appairage de l'iPhone ne répond pas. Active le Wi‑Fi dans le Centre de contrôle (même sans réseau), relance LocalDevVPN puis réessaie."
-        } else if text.contains("TimedOut") || text.contains("nreachable") || text.contains("ConnectionRefused") {
-            hint = "Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1)."
+        } else if ["timedout", "timed out", "unreachable", "refused", "reset", "broken pipe", "not connected"].contains(where: { text.lowercased().contains($0) }) {
+            hint = "Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1). Si c'est le cas, coupe-le et rallume-le, puis réessaie."
         } else if text.contains("Tunnel Remote Pairing") {
-            hint = "L'iPhone ne reconnaît plus GPSLocal-iPhone.plist (réinitialisation, mise à jour, autre ordinateur). Branche-le au Mac ou au PC, touche « Se fier », recrée le fichier avec gpslocal-pair et réimporte-le."
+            hint = "Connexion à l'iPhone impossible. Coupe et rallume LocalDevVPN, puis réessaie. Seulement si ça continue (après une réinitialisation de l'iPhone par exemple) : recrée GPSLocal-iPhone.plist avec gpslocal-pair et réimporte-le."
         } else if text.contains("Montage") || text.contains("badServerResponse") || text.contains("NSURLErrorDomain") {
             hint = "L'image développeur n'a pas pu être téléchargée ou montée : vérifie la connexion Internet et que le Mode développeur est activé."
         } else {
