@@ -95,6 +95,9 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.1",
+                    new: [],
+                    fixes: ["Connexion sans Wi‑Fi : si le port de l'iPhone a changé, il est retrouvé à travers le tunnel."]),
         ReleaseNote(version: "1.3.0",
                     new: ["Favoris : garde un lieu et reviens-y d'un geste.",
                           "Récents : les dernières positions utilisées.",

@@ -180,7 +180,21 @@ final class AppModel: ObservableObject {
                     return
                 }
             }
-            throw firstError
+            // Pas de Bonjour (données mobiles, pas de Wi‑Fi) : on cherche le port à travers le tunnel.
+            let text = firstError.localizedDescription
+            guard text.contains("Refused") || text.contains("refused") else { throw firstError }
+            append("Port \(known) fermé : recherche du port de l'iPhone à travers le tunnel…")
+            let open = await PortScanner.openPorts(host: deviceIP, skip: Set(others + [known]))
+            append(open.isEmpty ? "Aucun port ouvert trouvé." : "Port(s) ouvert(s) : \(open.map(String.init).joined(separator: ", "))")
+            for port in open.prefix(4) {
+                append("Essai du port \(port)…")
+                if (try? await simulator.connect(ip: deviceIP, port: port, remotePairing: pairing.remotePairing)) != nil {
+                    UserDefaults.standard.set(Int(port), forKey: "rpPort")
+                    append("Port de l'iPhone retrouvé : \(port).")
+                    return
+                }
+            }
+            throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: "PortIntrouvable : LocalDevVPN est connecté, mais l'iPhone n'écoute sur aucun port d'appairage."])
         }
     }
 
@@ -192,6 +206,8 @@ final class AppModel: ObservableObject {
             hint = "Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie."
         } else if text.contains("Adresse IP invalide") {
             hint = "Dans Réglages › Connexion, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1."
+        } else if text.contains("PortIntrouvable") {
+            hint = "LocalDevVPN marche, mais le service d'appairage de l'iPhone ne répond pas. Active le Wi‑Fi dans le Centre de contrôle (même sans réseau), relance LocalDevVPN puis réessaie."
         } else if text.contains("TimedOut") || text.contains("nreachable") || text.contains("ConnectionRefused") {
             hint = "Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1)."
         } else if text.contains("Tunnel Remote Pairing") {
