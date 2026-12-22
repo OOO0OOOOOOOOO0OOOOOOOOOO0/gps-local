@@ -95,6 +95,9 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.2",
+                    new: [],
+                    fixes: ["Sans Wi‑Fi : message clair tout de suite (LocalDevVPN ne marche qu'en Wi‑Fi)."]),
         ReleaseNote(version: "1.3.1",
                     new: [],
                     fixes: ["Connexion sans Wi‑Fi : si le port de l'iPhone a changé, il est retrouvé à travers le tunnel."]),
