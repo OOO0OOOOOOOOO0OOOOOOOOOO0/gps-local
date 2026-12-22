@@ -31,15 +31,18 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotepairing._tcp</string>
+		<string>_remotepairing-pairable-host._tcp</string>
+		<string>_pairing-probe._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>GPS Local se connecte aux services développeur de cet iPhone à travers le tunnel LocalDevVPN (10.7.0.1) pour simuler la position.</string>
+	<string>GPS Local se connecte aux services développeur de cet iPhone à travers le tunnel LocalDevVPN (10.7.0.1) pour simuler la position, et peut créer le fichier d'appairage.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>GPS Local reste actif en arrière-plan pour garder la position simulée.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>GPS Local reste actif en arrière-plan pour garder la position simulée.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>location</string>
 	</array>
 	<key>UIFileSharingEnabled</key>

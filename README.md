@@ -14,7 +14,7 @@ GPS Local fait sur l'iPhone ce que fait `pymobiledevice3 developer dvt simulate-
 |---|---|
 | iPhone | iOS 17 ou plus récent (testé sur iOS 27.3), **Mode développeur** activé (Réglages › Confidentialité et sécurité › Mode développeur) |
 | **LocalDevVPN** | Gratuit, à chercher sur l'App Store ([code source](https://github.com/jkcoxson/LocalDevVPN)). Il crée le tunnel local qui permet à l'app de parler à l'iPhone. |
-| Un Mac ou un PC Windows | **Une seule fois**, pour créer le fichier `GPSLocal-iPhone.plist` (voir plus bas). Sur Windows, suis le [tuto Windows](TUTO-WINDOWS.md). |
+| Un Mac ou un PC Windows | Inutile sur iOS 27 ou plus. Sinon **une seule fois**, pour créer le fichier `GPSLocal-iPhone.plist` (voir plus bas). Sur Windows, suis le [tuto Windows](TUTO-WINDOWS.md). |
 | [Sideloadly](https://sideloadly.io) ou AltStore | Pour installer l'IPA, qui n'est pas signée. |
 
 ## 1. Installer l'app
@@ -26,6 +26,8 @@ GPS Local fait sur l'iPhone ce que fait `pymobiledevice3 developer dvt simulate-
 Avec un compte Apple gratuit, l'app doit être réinstallée tous les 7 jours (même procédure, sans perdre tes réglages).
 
 ## 2. Obtenir le fichier `GPSLocal-iPhone.plist`
+
+**Sur iOS 27 ou plus, pas besoin d'ordinateur** : dans GPS Local, Réglages › **Créer le fichier sur cet iPhone**, et suis les étapes. Sinon, utilise un ordinateur :
 
 L'app a besoin d'un fichier d'appairage pour avoir le droit d'utiliser les outils développeur de l'iPhone. Il se crée **une seule fois**, sur un Mac (Intel ou Apple Silicon) ou un PC Windows, avec l'outil `gpslocal-pair` fourni dans la release.
 

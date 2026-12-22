@@ -269,7 +269,7 @@ struct StatusCard: View {
         VStack(alignment: .leading, spacing: 10) {
             if !model.hasPairing {
                 Button(action: openSettings) {
-                    Label("Importe GPSLocal-iPhone.plist dans Réglages pour commencer.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Ajoute le fichier d'appairage dans Réglages pour commencer.", systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(.orange)
                         .multilineTextAlignment(.leading)
@@ -404,8 +404,13 @@ struct SettingsScreen: View {
             Form {
                 Section {
                     if !model.hasPairing {
-                        Label("Importe GPSLocal-iPhone.plist pour commencer.", systemImage: "exclamationmark.triangle")
+                        Label("Ajoute le fichier d'appairage pour commencer.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
+                    }
+                    if OnDevicePairing.isSupported {
+                        NavigationLink("Créer le fichier sur cet iPhone") {
+                            OnDevicePairingView(name: "GPS Local", replacing: model.hasPairing) { try model.savePairing($0) }
+                        }
                     }
                     Button(model.hasPairing ? "Remplacer GPSLocal-iPhone.plist" : "Importer GPSLocal-iPhone.plist") {
                         showImporter = true
@@ -413,7 +418,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("Appairage")
                 } footer: {
-                    Text("Créé une fois avec gpslocal-pair sur un Mac ou un PC (voir le tuto sur GitHub).")
+                    Text("Le même fichier que Sideload Local. Il se crée sur cet iPhone (iOS 27 ou plus), ou avec gpslocal-pair sur un Mac ou un PC (voir le tuto sur GitHub).")
                 }
                 Section {
                     HStack {

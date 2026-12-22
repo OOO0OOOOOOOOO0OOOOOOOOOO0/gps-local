@@ -13,7 +13,7 @@ struct DevicePairing {
     let port: UInt16
 }
 
-/// Fichier « GPSLocal-iPhone.plist », créé une fois depuis le Mac (voir LISEZMOI).
+/// Fichier « GPSLocal-iPhone.plist », créé sur l'iPhone (iOS 27 ou plus) ou depuis un ordinateur.
 enum PairingStore {
     static var url: URL { appSupport.appendingPathComponent("device.plist") }
 
@@ -25,7 +25,18 @@ enum PairingStore {
     static func save(from source: URL) throws -> DevicePairing {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: source)
+        return try save(try Data(contentsOf: source))
+    }
+
+    /// Copie à partager, sous le nom attendu par Sideload Local et GPS Local.
+    static func copyToShare() -> URL? {
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("GPSLocal-iPhone.plist")
+        guard let data = try? Data(contentsOf: url),
+              (try? data.write(to: copy, options: [.atomic, .completeFileProtection])) != nil else { return nil }
+        return copy
+    }
+
+    static func save(_ data: Data) throws -> DevicePairing {
         let pairing = try parse(data)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
         try? FileManager.default.removeItem(at: appSupport.appendingPathComponent("pairing.plist")) // ancien format

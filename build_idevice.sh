@@ -16,7 +16,11 @@ if [[ ! -d "$WORK/idevice" ]]; then
   mkdir -p "$WORK"
   git clone https://github.com/jkcoxson/idevice.git "$WORK/idevice"
 fi
-git -C "$WORK/idevice" fetch --depth 1 origin "$REV" && git -C "$WORK/idevice" checkout -q FETCH_HEAD
+git -C "$WORK/idevice" fetch --depth 1 origin "$REV" && git -C "$WORK/idevice" checkout -qf FETCH_HEAD
+
+# Création du fichier d'appairage sur l'iPhone (même fichier que dans Sideload Local).
+cp "$HERE/tools/local-pairing/local_pairing.rs" "$WORK/idevice/ffi/src/"
+grep -q "mod local_pairing" "$WORK/idevice/ffi/src/lib.rs" || echo "pub mod local_pairing;" >> "$WORK/idevice/ffi/src/lib.rs"
 
 cd "$WORK/idevice/ffi"
 # Uniquement ce dont l'app a besoin : tunnel CoreDeviceProxy, RSD, DVT,

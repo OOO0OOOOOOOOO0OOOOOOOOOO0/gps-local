@@ -126,14 +126,22 @@ final class AppModel: ObservableObject {
 
     func importPairing(_ url: URL) {
         do {
-            let pairing = try PairingStore.save(from: url)
-            UserDefaults.standard.removeObject(forKey: "rpPort")
-            hasPairing = true
-            if isActive { activePairing = pairing }
-            append("Fichier d'appairage importé (port \(pairing.port)).")
+            pairingChanged(try PairingStore.save(from: url), "importé")
         } catch {
             append("Erreur : \(error.localizedDescription)")
         }
+    }
+
+    /// Fichier créé sur l'iPhone (écran « Créer le fichier »).
+    func savePairing(_ data: Data) throws {
+        pairingChanged(try PairingStore.save(data), "créé sur l'iPhone")
+    }
+
+    private func pairingChanged(_ pairing: DevicePairing, _ how: String) {
+        UserDefaults.standard.removeObject(forKey: "rpPort")
+        hasPairing = true
+        if isActive { activePairing = pairing }
+        append("Fichier d'appairage \(how) (port \(pairing.port)).")
     }
 
     /// Pose le pin à cet endroit et y met la position (appui long, recherche).
@@ -148,8 +156,8 @@ final class AppModel: ObservableObject {
         guard !isBusy else { return }
         guard CLLocationCoordinate2DIsValid(coordinate) else { append("Coordonnées invalides."); return }
         guard let pairing = PairingStore.load() else {
-            append("Importe d'abord le fichier GPSLocal-iPhone.plist.")
-            errorMessage = "Importe GPSLocal-iPhone.plist dans Réglages pour commencer."
+            append("Ajoute d'abord le fichier d'appairage (Réglages).")
+            errorMessage = "Ajoute le fichier d'appairage dans Réglages pour commencer."
             return
         }
         isBusy = true
@@ -240,7 +248,7 @@ final class AppModel: ObservableObject {
         } else if ["timedout", "timed out", "unreachable", "refused", "reset", "broken pipe", "not connected"].contains(where: { text.lowercased().contains($0) }) {
             hint = "Vérifie que LocalDevVPN est connecté (adresse 10.7.0.1). Si c'est le cas, coupe-le et rallume-le, puis réessaie."
         } else if text.contains("Tunnel Remote Pairing") {
-            hint = "Connexion à l'iPhone impossible. Coupe et rallume LocalDevVPN, puis réessaie. Seulement si ça continue (après une réinitialisation de l'iPhone par exemple) : recrée GPSLocal-iPhone.plist avec gpslocal-pair et réimporte-le."
+            hint = "Connexion à l'iPhone impossible. Coupe et rallume LocalDevVPN, puis réessaie. Seulement si ça continue (après une réinitialisation de l'iPhone par exemple) : recrée le fichier d'appairage dans Réglages (iOS 27 ou plus), ou avec gpslocal-pair sur un ordinateur."
         } else if text.contains("Montage") || text.contains("badServerResponse") || text.contains("NSURLErrorDomain") {
             hint = "L'image développeur n'a pas pu être téléchargée ou montée : vérifie la connexion Internet et que le Mode développeur est activé."
         } else {

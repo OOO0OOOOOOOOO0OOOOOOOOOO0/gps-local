@@ -95,6 +95,9 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.8",
+                    new: ["Créer le fichier d'appairage directement sur l'iPhone, sans ordinateur (iOS 27 ou plus) : Réglages › Créer le fichier sur cet iPhone."],
+                    fixes: []),
         ReleaseNote(version: "1.3.7",
                     new: ["Détection du Wi‑Fi : sans Wi‑Fi, fenêtre « Connexion impossible » avec un bouton Réglages Wi‑Fi.",
                           "Simulation coupée sans Wi‑Fi : elle reprend toute seule dès que le Wi‑Fi revient.",

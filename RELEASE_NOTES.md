@@ -1,11 +1,6 @@
-## GPS Local 1.3.7
+## GPS Local 1.3.8
 
-**Nouveautés**
-- LocalDevVPN ne marche qu'en Wi‑Fi : GPS Local suit maintenant l'état du réseau. Sans Wi‑Fi, démarrer affiche « Connexion impossible : Wi‑Fi requis » avec un bouton **Réglages Wi‑Fi**.
-- Si la connexion à l'iPhone se perd hors Wi‑Fi, la carte affiche « en attente du Wi‑Fi » et la simulation **reprend toute seule** dès que le Wi‑Fi revient.
-- Réglages › Connexion : état du réseau, réglages Wi‑Fi, autorisations.
-
-**Correction**
-- Plus d'essais de reconnexion inutiles toutes les 30 secondes quand l'iPhone n'est pas en Wi‑Fi.
+**Nouveauté**
+- **Fichier d'appairage sans ordinateur** (iOS 27 ou plus) : Réglages › **Créer le fichier sur cet iPhone**, puis Réglages d'iOS › Confidentialité et sécurité › Mode développeur, et choisis « GPS Local ». Le fichier est enregistré tout seul et marche aussi dans Sideload Local (bouton **Partager**). `gpslocal-pair` et l'import restent disponibles.
 
 **Installation** : `GPSLocal.ipa` avec [Sideload Local](https://github.com/y331z/sideload-local), Sideloadly ou AltStore. Nécessite le **Wi‑Fi** et **LocalDevVPN** connecté (10.7.0.1).
