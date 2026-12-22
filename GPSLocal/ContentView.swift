@@ -416,9 +416,14 @@ struct SettingsScreen: View {
                     Text("Créé une fois avec gpslocal-pair sur un Mac ou un PC (voir le tuto sur GitHub).")
                 }
                 Section {
-                    LabeledContent("État") {
-                        Label(network.summary, systemImage: network.wifi ? "wifi" : "wifi.exclamationmark")
-                            .foregroundStyle(network.wifi ? .green : .orange)
+                    HStack {
+                        Text("État")
+                        Spacer()
+                        HStack(spacing: 5) {
+                            Image(systemName: network.wifi ? "wifi" : "wifi.exclamationmark")
+                            Text(network.summary)
+                        }
+                        .foregroundStyle(network.wifi ? .green : .orange)
                     }
                     if !network.wifi {
                         Text("Sans Wi‑Fi, la simulation ne peut pas démarrer. Une simulation coupée reprend toute seule quand le Wi‑Fi revient.")
