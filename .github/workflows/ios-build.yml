@@ -11,6 +11,7 @@ env:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -124,3 +125,40 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "GPS Local $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md || true
           gh release upload "$GITHUB_REF_NAME" gpslocal-pair-macos.zip --clobber
+
+  # Lancé sur une branche : si la version du projet (MARKETING_VERSION) n'a pas encore
+  # de release, crée le tag v<version> et la release avec l'IPA et l'outil Mac, puis
+  # lance l'outil Windows sur ce tag. Une version déjà publiée n'est jamais touchée.
+  release:
+    needs: [build, mac-tool]
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: GPSLocal-ipa
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: gpslocal-pair-macos
+
+      - name: Publier la release si la version est nouvelle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -m1 'MARKETING_VERSION' GPSLocal.xcodeproj/project.pbxproj | sed -E 's/.*= ([0-9.]+);/\1/')
+          TAG="v$V"
+          echo "Version $V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG existe déjà : rien à publier."
+            exit 0
+          fi
+          gh release create "$TAG" GPSLocal.ipa gpslocal-pair-macos.zip \
+            --title "GPS Local $TAG" \
+            --notes-file RELEASE_NOTES.md \
+            --target "$GITHUB_SHA" \
+            --latest
+          # Un tag créé par la CI ne déclenche pas les autres workflows : on lance l'outil Windows à la main.
+          gh workflow run windows-tool.yml --ref "$TAG"
