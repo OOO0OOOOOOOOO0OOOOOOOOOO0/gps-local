@@ -73,7 +73,7 @@ Chaque lancement de `gpslocal-pair` crée un nouvel appairage et **rend l'ancien
 6. Le bouton **⭐** ouvre tes **favoris** et tes **positions récentes** ; le bouton **carte** change le style (standard, satellite, mixte).
 7. Dans la recherche, tu peux aussi coller des **coordonnées** (`48.8584, 2.2945`) ou un **lien Google Maps / Plans**. Touche les coordonnées de la carte du bas pour les **copier**.
 
-Le pin est **vert** quand la position est simulée, **rouge** sinon. En cas de problème, la carte du bas affiche l'erreur et quoi faire ; le détail est dans Réglages › Journal.
+Le pin est **vert** quand la position est simulée, **rouge** sinon. En cas de problème, la carte du bas affiche l'erreur et quoi faire ; le détail est dans Réglages › Journal. Le journal est gardé sur l'iPhone après la fermeture de l'app ; il contient les positions simulées, et tu peux le partager ou l'effacer.
 
 Si tu fermes GPS Local depuis le sélecteur d'apps, iOS rétablit la vraie position.
 

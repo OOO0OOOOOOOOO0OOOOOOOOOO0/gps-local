@@ -9,7 +9,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var hasPairing = PairingStore.load() != nil
     @Published private(set) var isActive = false
     @Published private(set) var isBusy = false
-    @Published private(set) var log: [String] = []
+    @Published private(set) var log: [String] = JournalFile.shared.tail(200)
     /// Dernière erreur, avec le conseil qui va avec (carte de statut). Effacée au prochain succès.
     @Published private(set) var errorMessage: String?
     /// Lieux favoris (nommés) et positions récentes.
@@ -30,6 +30,8 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "rpPort")
         }
         UserDefaults.standard.set(now, forKey: "lastSeenVersion")
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        append("──── démarrage (GPS Local \(now), iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)) ────")
     }
 
     // MARK: - Favoris et récents
@@ -82,15 +84,30 @@ final class AppModel: ObservableObject {
     private let simulator = LocationSimulator()
     private let keepAlive = KeepAlive()
     private var refreshTask: Task<Void, Never>?
+    /// Appairage gardé en mémoire le temps de la simulation : iPhone verrouillé, iOS
+    /// interdit de lire le fichier (protection complète) et la reconnexion échouait.
+    private var activePairing: DevicePairing?
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
     func append(_ line: String) {
-        let time = Date().formatted(date: .omitted, time: .standard)
-        log.append("\(time)  \(line)")
-        if log.count > 50 { log.removeFirst(log.count - 50) }
+        let stamped = JournalFile.stamp(line)
+        log.append(stamped)
+        if log.count > 200 { log.removeFirst(log.count - 200) }
+        JournalFile.shared.append(stamped)
+    }
+
+    func clearLog() {
+        JournalFile.shared.clear()
+        log = []
+        append("Journal effacé.")
+    }
+
+    /// Passage au premier plan ou en arrière-plan : utile pour comprendre une coupure.
+    func appMoved(toForeground: Bool) {
+        if isActive { append(toForeground ? "App au premier plan." : "App en arrière-plan, simulation active.") }
     }
 
     func importPairing(_ url: URL) {
@@ -98,6 +115,7 @@ final class AppModel: ObservableObject {
             let pairing = try PairingStore.save(from: url)
             UserDefaults.standard.removeObject(forKey: "rpPort")
             hasPairing = true
+            if isActive { activePairing = pairing }
             append("Fichier d'appairage importé (port \(pairing.port)).")
         } catch {
             append("Erreur : \(error.localizedDescription)")
@@ -133,11 +151,12 @@ final class AppModel: ObservableObject {
                     remember(coordinate)
                     return
                 } catch {
-                    append("Connexion perdue, reconnexion…") // puis on repart de zéro ci-dessous
+                    append("Connexion perdue (\(error.localizedDescription)), reconnexion…") // puis on repart de zéro ci-dessous
                 }
             }
             try await connectAndStart(pairing)
             isActive = true
+            activePairing = pairing
             keepAlive.start()
             if keepAlive.isDenied {
                 append("→ Localisation refusée pour GPS Local : en arrière-plan, iOS fermera l'app et rétablira la vraie position. Autorise-la dans Réglages › GPS Local › Position.")
@@ -217,6 +236,7 @@ final class AppModel: ObservableObject {
         await simulator.stop()
         keepAlive.stop()
         isActive = false
+        activePairing = nil
         isBusy = false
         errorMessage = nil
         append("Simulation arrêtée, vraie position rétablie.")
@@ -228,8 +248,11 @@ final class AppModel: ObservableObject {
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
+                let before = Date()
                 try? await Task.sleep(for: .seconds(30))
                 guard let self, !Task.isCancelled else { return }
+                let elapsed = Int(Date().timeIntervalSince(before))
+                if elapsed > 45 { self.append("App mise en pause par iOS : \(elapsed) s depuis le dernier envoi au lieu de 30.") }
                 await self.refreshNow()
             }
         }
@@ -241,10 +264,13 @@ final class AppModel: ObservableObject {
         do {
             try await simulator.update(latitude: latitude, longitude: longitude)
         } catch {
-            guard let pairing = PairingStore.load() else { return }
+            append("Connexion perdue (\(error.localizedDescription)), reconnexion…")
+            guard let pairing = activePairing ?? PairingStore.load() else {
+                append("Erreur : fichier d'appairage illisible, pas de reconnexion possible. Nouvel essai dans 30 s.")
+                return
+            }
             isBusy = true
             defer { isBusy = false }
-            append("Connexion perdue, reconnexion…")
             do {
                 try await connectAndStart(pairing)
                 errorMessage = nil

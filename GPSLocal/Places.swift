@@ -95,6 +95,9 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.5",
+                    new: ["Le journal est gardé après la fermeture de l'app, avec la cause des coupures. Tu peux le partager ou l'effacer dans Réglages › Journal."],
+                    fixes: ["Si la connexion saute pendant que l'iPhone est verrouillé, GPS Local peut se reconnecter sans attendre le déverrouillage."]),
         ReleaseNote(version: "1.3.4",
                     new: [],
                     fixes: ["« Réimporte le fichier .plist » à tort depuis la 1.3.1 : la recherche de ports, qui dérangeait LocalDevVPN, est retirée."]),

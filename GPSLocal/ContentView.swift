@@ -13,6 +13,7 @@ struct GPSLocalApp: App {
                 .environmentObject(model)
                 // De retour au premier plan : reconnecte tout de suite si le tunnel a sauté.
                 .onChange(of: scenePhase) { _, phase in
+                    if phase != .inactive { model.appMoved(toForeground: phase == .active) }
                     if phase == .active { Task { await model.refreshNow() } }
                 }
                 .sheet(item: $model.whatsNew) { info in WhatsNewView(info: info) }
@@ -463,6 +464,7 @@ struct SettingsScreen: View {
 
 struct LogScreen: View {
     @EnvironmentObject private var model: AppModel
+    @State private var confirmClear = false
 
     var body: some View {
         List {
@@ -479,7 +481,11 @@ struct LogScreen: View {
         .navigationTitle("Journal")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ShareLink(item: model.log.joined(separator: "\n"))
+            ShareLink(item: JournalFile.shared.url)
+            Button("Effacer", systemImage: "trash", role: .destructive) { confirmClear = true }
+        }
+        .confirmationDialog("Effacer le journal ?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Effacer", role: .destructive) { model.clearLog() }
         }
     }
 }
