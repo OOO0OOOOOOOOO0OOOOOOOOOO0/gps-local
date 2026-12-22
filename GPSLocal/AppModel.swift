@@ -166,10 +166,6 @@ final class AppModel: ObservableObject {
     /// Ouvre le tunnel sur le port connu ; s'il ne répond plus, essaie les
     /// ports Remote Pairing annoncés par Bonjour et retient celui qui marche.
     private func openTunnel(_ pairing: DevicePairing) async throws {
-        // LocalDevVPN ne marche qu'en Wi‑Fi : on le dit tout de suite au lieu de chercher.
-        if !(await WiFi.isConnected()) {
-            throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: WiFi.message])
-        }
         let known = UInt16(exactly: UserDefaults.standard.integer(forKey: "rpPort")).flatMap { $0 == 0 ? nil : $0 } ?? pairing.port
         do {
             try await simulator.connect(ip: deviceIP, port: known, remotePairing: pairing.remotePairing)
@@ -210,8 +206,6 @@ final class AppModel: ObservableObject {
             hint = "Autorise GPS Local dans Réglages › Confidentialité et sécurité › Réseau local, puis réessaie."
         } else if text.contains("Adresse IP invalide") {
             hint = "Dans Réglages › Connexion, mets l'adresse du tunnel LocalDevVPN : 10.7.0.1."
-        } else if text.contains("Pas de Wi‑Fi") {
-            hint = WiFi.message
         } else if text.contains("PortIntrouvable") {
             hint = "LocalDevVPN marche, mais le service d'appairage de l'iPhone ne répond pas. Active le Wi‑Fi dans le Centre de contrôle (même sans réseau), relance LocalDevVPN puis réessaie."
         } else if text.contains("TimedOut") || text.contains("nreachable") || text.contains("ConnectionRefused") {
