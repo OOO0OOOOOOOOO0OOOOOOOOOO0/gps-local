@@ -95,10 +95,12 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.4",
+                    new: [],
+                    fixes: ["« Réimporte le fichier .plist » à tort depuis la 1.3.1 : la recherche de ports, qui dérangeait LocalDevVPN, est retirée."]),
         ReleaseNote(version: "1.3.3",
                     new: [],
-                    fixes: ["« Réimporte le fichier .plist » à tort depuis la 1.3.1 : la recherche de ports, qui dérangeait LocalDevVPN, est retirée.",
-                            "La simulation remarche en données mobiles comme en Wi‑Fi."]),
+                    fixes: ["La simulation remarche en données mobiles (la 1.3.2 la bloquait à tort sans Wi‑Fi)."]),
         ReleaseNote(version: "1.3.1",
                     new: [],
                     fixes: ["Connexion sans Wi‑Fi : si le port de l'iPhone a changé, il est retrouvé à travers le tunnel."]),
