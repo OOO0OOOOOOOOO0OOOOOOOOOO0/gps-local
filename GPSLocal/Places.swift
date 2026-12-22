@@ -95,6 +95,14 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "2.0.0",
+                    new: ["Carte plus agréable : elle garde le haut de l'écran, et un panneau flouté en bas laisse voir les onglets.",
+                          "Trajets sur de vraies routes, à pied, à vélo ou en voiture, avec plusieurs étapes, pause, boucle et aller-retour.",
+                          "Joystick pour te déplacer à la main.",
+                          "Import et export de trajets GPX.",
+                          "Mouvement réaliste : vitesse variable et léger tremblement (Réglages).",
+                          "Siri et Raccourcis : « Va à Maison avec GPS Local »."],
+                    fixes: []),
         ReleaseNote(version: "1.3.8",
                     new: ["Créer le fichier d'appairage directement sur l'iPhone, sans ordinateur (iOS 27 ou plus) : Réglages › Créer le fichier sur cet iPhone."],
                     fixes: []),

@@ -3,6 +3,10 @@ import CoreLocation
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// Partagé avec les raccourcis Siri.
+    static let shared = AppModel()
+    private(set) lazy var movement = Movement(model: self)
+
     @Published var latitude: Double = UserDefaults.standard.object(forKey: "lat") as? Double ?? 48.8584
     @Published var longitude: Double = UserDefaults.standard.object(forKey: "lon") as? Double ?? 2.2945
     @Published var deviceIP: String = { let saved = UserDefaults.standard.string(forKey: "ip"); return (saved == nil || saved == "10.7.1.1") ? "10.7.0.1" : saved! }()
@@ -58,11 +62,13 @@ final class AppModel: ObservableObject {
         favorites.insert(place, at: 0)
         PlaceStore.save(favorites, "favorites")
         append("Favori ajouté : \(place.name)")
+        GPSLocalShortcuts.updateAppShortcutParameters()
     }
 
     func removeFavorites(at offsets: IndexSet) {
         favorites.remove(atOffsets: offsets)
         PlaceStore.save(favorites, "favorites")
+        GPSLocalShortcuts.updateAppShortcutParameters()
     }
 
     func moveFavorites(from source: IndexSet, to destination: Int) {
@@ -146,14 +152,36 @@ final class AppModel: ObservableObject {
 
     /// Pose le pin à cet endroit et y met la position (appui long, recherche).
     func moveTo(_ c: CLLocationCoordinate2D) async {
+        guard !isBusy else { return }
+        movement.stop()
         latitude = c.latitude
         longitude = c.longitude
         await apply()
     }
 
+    /// Petit déplacement d'un trajet ou du joystick : pas de journal ni d'ajout aux récents.
+    func push(_ c: CLLocationCoordinate2D) async -> Bool {
+        guard isActive, !isBusy, !waitingWiFi else { return false }
+        latitude = c.latitude
+        longitude = c.longitude
+        do {
+            try await simulator.update(latitude: c.latitude, longitude: c.longitude)
+            return true
+        } catch {
+            await refreshNow() // reconnecte et remet cette position
+            return errorMessage == nil && !waitingWiFi
+        }
+    }
+
+    /// Attend la fin d'une connexion en cours (30 s au plus).
+    func waitUntilFree() async {
+        for _ in 0..<60 where isBusy { try? await Task.sleep(for: .milliseconds(500)) }
+    }
+
     /// Démarre la simulation, ou déplace la position si elle tourne déjà.
     func apply() async {
         guard !isBusy else { return }
+        movement.stop()
         guard CLLocationCoordinate2DIsValid(coordinate) else { append("Coordonnées invalides."); return }
         guard let pairing = PairingStore.load() else {
             append("Ajoute d'abord le fichier d'appairage (Réglages).")
@@ -260,6 +288,7 @@ final class AppModel: ObservableObject {
 
     func stop() async {
         guard !isBusy else { return }
+        movement.stop()
         refreshTask?.cancel()
         refreshTask = nil
         isBusy = true

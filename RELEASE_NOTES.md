@@ -1,6 +1,11 @@
-## GPS Local 1.3.8
+## GPS Local 2.0.0
 
-**Nouveauté**
-- **Fichier d'appairage sans ordinateur** (iOS 27 ou plus) : Réglages › **Créer le fichier sur cet iPhone**, puis Réglages d'iOS › Confidentialité et sécurité › Mode développeur, et choisis « GPS Local ». Le fichier est enregistré tout seul et marche aussi dans Sideload Local (bouton **Partager**). `gpslocal-pair` et l'import restent disponibles.
+**Nouveautés**
+- **Nouvelle carte** : elle garde le haut de l'écran, et un panneau flouté en bas laisse voir les onglets Carte et Réglages.
+- **Trajets** sur de vraies routes, à pied, à vélo ou en voiture : plusieurs étapes, vitesse réglable, pause, boucle et aller-retour.
+- **Joystick** pour te déplacer à la main.
+- **GPX** : importe un trajet (Strava, Komoot, montre…) ou exporte le tien.
+- **Mouvement réaliste** : la vitesse varie, ralentit dans les virages, et la position tremble de quelques mètres (désactivable dans Réglages).
+- **Siri et Raccourcis** : « Va à Maison avec GPS Local », « Arrête la simulation avec GPS Local ».
 
 **Installation** : `GPSLocal.ipa` avec [Sideload Local](https://github.com/y331z/sideload-local), Sideloadly ou AltStore. Nécessite le **Wi‑Fi** et **LocalDevVPN** connecté (10.7.0.1).

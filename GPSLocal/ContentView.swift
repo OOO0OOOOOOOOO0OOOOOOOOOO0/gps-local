@@ -1,10 +1,11 @@
 import SwiftUI
 import MapKit
+import AppIntents
 import UniformTypeIdentifiers
 
 @main
 struct GPSLocalApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -29,11 +30,13 @@ struct GPSLocalApp: App {
 
 /// Deux onglets dans la barre du bas (Liquid Glass sur iOS 26 et plus) : Carte et Réglages.
 struct ContentView: View {
+    @EnvironmentObject private var model: AppModel
     @State private var tab = 0
 
     var body: some View {
         TabView(selection: $tab) {
-            MapScreen(openSettings: { tab = 1 })
+            MapScreen(movement: model.movement, openSettings: { tab = 1 })
+                .modifier(DockBackground())
                 .tabItem { Label("Carte", systemImage: "map.fill") }
                 .tag(0)
             SettingsScreen()
@@ -47,8 +50,12 @@ struct ContentView: View {
 
 struct MapScreen: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject var movement: Movement
     let openSettings: () -> Void
 
+    @State private var heading = 0.0
+    /// Hauteur du panneau et des onglets, pour centrer la carte dans sa partie visible.
+    @State private var panelHeight = 0.0
     @State private var camera: MapCameraPosition = .automatic
     @State private var fullScreen = false
     @State private var query = ""
@@ -64,6 +71,11 @@ struct MapScreen: View {
                 map
                 overlays
             }
+            // La carte occupe le haut de l'écran ; en bas, un panneau flouté laisse voir les onglets.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !fullScreen { bottomPanel.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(fullScreen)
@@ -72,7 +84,7 @@ struct MapScreen: View {
             .sheet(isPresented: $showPlaces) {
                 PlacesSheet { c in
                     withAnimation { camera = .region(region(for: c)) }
-                    drop(at: c)
+                    choose(c)
                 }
                 .environmentObject(model)
             }
@@ -82,13 +94,30 @@ struct MapScreen: View {
     private var map: some View {
         MapReader { proxy in
             Map(position: $camera) {
+                if let path = movement.runner?.path ?? movement.path {
+                    MapPolyline(coordinates: path.points.map(\.coordinate))
+                        .stroke(.blue, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                }
+                ForEach(Array(movement.stops.dropFirst().enumerated()), id: \.offset) { index, stop in
+                    Annotation("Étape \(index + 1)", coordinate: stop.coordinate) {
+                        Text("\(index + 1)").font(.caption.bold()).foregroundStyle(.white)
+                            .frame(width: 24, height: 24).background(Color.blue, in: Circle())
+                            .overlay(Circle().stroke(.white, lineWidth: 2))
+                    }
+                    .annotationTitles(.hidden)
+                }
                 Annotation("Position simulée", coordinate: model.coordinate, anchor: .bottom) {
                     Pin(active: model.isActive)
                 }
                 .annotationTitles(.hidden)
             }
             .mapStyle(style)
+            .safeAreaPadding(.bottom, fullScreen ? 0 : panelHeight)
             .mapControls { MapCompass(); MapScaleView() }
+            .onMapCameraChange(frequency: .continuous) { context in
+                if movement.joystick { heading = context.camera.heading }
+            }
+            .onMapCameraChange(frequency: .onEnd) { heading = $0.camera.heading }
             // Où le doigt s'est posé (connu dès le contact).
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .local)
@@ -102,9 +131,10 @@ struct MapScreen: View {
                 LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
                     .onEnded { _ in
                         guard let point = touch, let c = proxy.convert(point, from: .local) else { return }
-                        drop(at: c)
+                        choose(c)
                     }
             )
+            // En haut, la carte passe sous l'heure ; en bas, elle s'arrête derrière le panneau flouté.
             .ignoresSafeArea()
         }
     }
@@ -134,21 +164,76 @@ struct MapScreen: View {
                             searching = false
                             showPlaces = true
                         }
-                        RoundButton(systemImage: mapStyle == 0 ? "map" : mapStyle == 1 ? "globe.europe.africa.fill" : "square.2.layers.3d", label: "Style de carte") {
-                            mapStyle = (mapStyle + 1) % 3
+                        RoundButton(systemImage: "point.topleft.down.to.point.bottomright.curvepath", label: "Trajet") {
+                            searching = false
+                            if movement.planning { movement.cancelPlan() } else { movement.plan() }
                         }
+                        RoundButton(systemImage: "gamecontroller", label: "Joystick") {
+                            searching = false
+                            if movement.joystick { movement.stop() } else { Task { await movement.showJoystick() } }
+                        }
+                        // Place gagnée pour les panneaux plus hauts, sur les petits iPhone.
+                        if !movement.planning && !movement.isMoving { RoundButton(systemImage: mapStyle == 0 ? "map" : mapStyle == 1 ? "globe.europe.africa.fill" : "square.2.layers.3d", label: "Style de carte") {
+                            mapStyle = (mapStyle + 1) % 3
+                        } }
                     }
                 }
             }
             Spacer()
-            if !fullScreen {
-                StatusCard(openSettings: openSettings)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 12)
+    }
+
+    /// Panneau du bas, sur un flou qui apparaît en fondu et descend derrière les onglets.
+    private var bottomPanel: some View {
+        VStack(spacing: 0) {
+            if movement.planning {
+                PlanPanel(movement: movement)
+            } else if let runner = movement.runner {
+                TripPanel(movement: movement, runner: runner)
+            } else if movement.joystick {
+                JoystickPanel(movement: movement, heading: heading)
+            } else {
+                StatusCard(openSettings: openSettings)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 34)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
+        .background {
+            Rectangle()
+                .fill(.regularMaterial)
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 34)
+                        Color.black
+                    }
+                    .ignoresSafeArea()
+                }
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear.onChange(of: geo.size.height + geo.safeAreaInsets.bottom, initial: true) { _, height in panelHeight = height }
+            }
+        }
+        .animation(.snappy, value: movement.planning)
+        .animation(.snappy, value: movement.joystick)
+    }
+
+    /// Lieu choisi sur la carte, par la recherche ou dans les favoris : étape d'un trajet en
+    /// préparation, sinon nouvelle position.
+    private func choose(_ c: CLLocationCoordinate2D) {
+        if movement.planning {
+            searching = false
+            Haptics.drop()
+            movement.addStop(c)
+        } else {
+            drop(at: c)
+        }
     }
 
     private var searchBar: some View {
@@ -218,7 +303,7 @@ struct MapScreen: View {
     private func go(to c: CLLocationCoordinate2D) {
         results = []
         withAnimation { camera = .region(region(for: c)) }
-        drop(at: c)
+        choose(c)
     }
 
     /// Recherche : coordonnées ou lien collés (direct), sinon une liste de lieux.
@@ -331,9 +416,7 @@ struct StatusCard: View {
                 }
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .animation(.snappy, value: model.isActive)
         .animation(.snappy, value: model.errorMessage)
         .task(id: copied) {
@@ -357,13 +440,25 @@ struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 48, height: 48)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .glass(Circle())
         .accessibilityLabel(label)
+    }
+}
+
+/// Avant iOS 26, la barre d'onglets devient transparente au-dessus d'une carte : on garde son
+/// fond flouté. Sur iOS 26 et plus, elle est déjà en verre.
+struct DockBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+        } else {
+            content.toolbarBackground(.regularMaterial, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
+        }
     }
 }
 
@@ -398,6 +493,7 @@ struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var network = NetworkMonitor.shared
     @State private var showImporter = false
+    @AppStorage("realistic") private var realistic = true
 
     var body: some View {
         NavigationStack {
@@ -468,6 +564,20 @@ struct SettingsScreen: View {
                     }
                 } header: {
                     Text("Coordonnées précises")
+                }
+                Section {
+                    Toggle("Mouvement réaliste", isOn: $realistic)
+                } header: {
+                    Text("Trajets et joystick")
+                } footer: {
+                    Text("La vitesse varie un peu, ralentit dans les virages et avant l'arrivée, et la position tremble de quelques mètres, comme un vrai GPS.")
+                }
+                Section {
+                    ShortcutsLink()
+                } header: {
+                    Text("Siri")
+                } footer: {
+                    Text("« Va à Maison avec GPS Local » (un de tes favoris) ou « Arrête la simulation avec GPS Local ».")
                 }
                 Section {
                     NavigationLink("Journal") { LogScreen() }

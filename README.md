@@ -73,6 +73,9 @@ Chaque lancement de `gpslocal-pair` crée un nouvel appairage et **rend l'ancien
 4. Un nouvel appui long déplace la position sans couper la connexion. **Arrêter** (en bas de la carte) rend la vraie position.
 5. Le bouton **plein écran** (en haut à droite) cache tout sauf la carte ; l'appui long y marche aussi.
 6. Le bouton **⭐** ouvre tes **favoris** et tes **positions récentes** ; le bouton **carte** change le style (standard, satellite, mixte).
+7. Le bouton **Trajet** prépare un déplacement : garde le doigt sur la carte pour choisir l'arrivée (ou plusieurs étapes), choisis à pied, à vélo ou en voiture, puis **Partir**. Pause, boucle et aller-retour possibles. Le vélo suit les chemins piétons de Plans. Tu peux importer ou exporter un fichier **GPX**.
+8. Le bouton **Joystick** déplace la position à la main, à la vitesse choisie.
+9. Avec **Siri** : « Va à Maison avec GPS Local » (un de tes favoris) ou « Arrête la simulation avec GPS Local ».
 7. Dans la recherche, tu peux aussi coller des **coordonnées** (`48.8584, 2.2945`) ou un **lien Google Maps / Plans**. Touche les coordonnées de la carte du bas pour les **copier**.
 
 Le pin est **vert** quand la position est simulée, **rouge** sinon. En cas de problème, la carte du bas affiche l'erreur et quoi faire ; le détail est dans Réglages › Journal. Le journal est gardé sur l'iPhone après la fermeture de l'app ; il contient les positions simulées, et tu peux le partager ou l'effacer.
