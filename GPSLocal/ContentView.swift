@@ -17,6 +17,12 @@ struct GPSLocalApp: App {
                     if phase == .active { Task { await model.refreshNow() } }
                 }
                 .sheet(item: $model.whatsNew) { info in WhatsNewView(info: info) }
+                .alert("Connexion impossible", isPresented: $model.wifiPrompt) {
+                    Button("Réglages Wi‑Fi") { NetworkMonitor.openWiFiSettings() }
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("LocalDevVPN ne marche qu'en Wi‑Fi. Connecte l'iPhone à un réseau Wi‑Fi, puis réessaie.")
+                }
         }
     }
 }
@@ -255,6 +261,7 @@ struct Pin: View {
 /// Carte de statut en bas de la carte : état, coordonnées, arrêter.
 struct StatusCard: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var network = NetworkMonitor.shared
     let openSettings: () -> Void
     @State private var copied = false
 
@@ -304,11 +311,19 @@ struct StatusCard: View {
                             .tint(.green)
                     }
                 }
-                if let error = model.errorMessage {
+                if model.waitingWiFi {
+                    Label("Connexion perdue : en attente du Wi‑Fi, la simulation reprendra toute seule.", systemImage: "wifi.exclamationmark")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else if let error = model.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.red)
                         .textSelection(.enabled)
+                } else if !model.isActive && !model.isBusy && !network.wifi {
+                    Label("Wi‑Fi requis pour démarrer (LocalDevVPN ne marche qu'en Wi‑Fi).", systemImage: "wifi.exclamationmark")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 } else if !model.isActive && !model.isBusy {
                     Text("Garde le doigt un instant sur la carte, cherche un lieu, ou colle des coordonnées.")
                         .font(.caption)
@@ -381,6 +396,7 @@ extension View {
 
 struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var network = NetworkMonitor.shared
     @State private var showImporter = false
 
     var body: some View {
@@ -400,6 +416,16 @@ struct SettingsScreen: View {
                     Text("Créé une fois avec gpslocal-pair sur un Mac ou un PC (voir le tuto sur GitHub).")
                 }
                 Section {
+                    LabeledContent("État") {
+                        Label(network.summary, systemImage: network.wifi ? "wifi" : "wifi.exclamationmark")
+                            .foregroundStyle(network.wifi ? .green : .orange)
+                    }
+                    if !network.wifi {
+                        Text("Sans Wi‑Fi, la simulation ne peut pas démarrer. Une simulation coupée reprend toute seule quand le Wi‑Fi revient.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button { NetworkMonitor.openWiFiSettings() } label: { Label("Ouvrir les réglages Wi‑Fi", systemImage: "wifi") }
+                    Button { NetworkMonitor.openAppSettings() } label: { Label("Autorisations (réseau local, position)", systemImage: "lock.shield") }
                     LabeledContent("IP (tunnel)") {
                         TextField("10.7.0.1", text: $model.deviceIP)
                             .keyboardType(.numbersAndPunctuation)
@@ -411,7 +437,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("Connexion")
                 } footer: {
-                    Text("LocalDevVPN doit être connecté. Garde GPS Local ouvert ou en arrière-plan : si l'app est fermée, iOS rétablit la vraie position.")
+                    Text("LocalDevVPN doit être connecté, et il ne marche qu'en Wi‑Fi (allumer le Wi‑Fi sans réseau ne suffit pas). Garde GPS Local ouvert ou en arrière-plan : si l'app est fermée, iOS rétablit la vraie position.")
                 }
                 Section {
                     LabeledContent("Latitude") {

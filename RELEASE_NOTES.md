@@ -1,11 +1,11 @@
-## GPS Local 1.3.5
+## GPS Local 1.3.6
 
-**Nouveau**
-- Le journal est enregistré dans un fichier : il reste après la fermeture de l'app (Réglages › Journal, bouton de partage ou « Effacer »).
-- Il note la cause de chaque coupure, les mises en pause par iOS et les passages en arrière-plan.
-- Il reste sur l'iPhone. Il contient les positions simulées, mais pas le fichier d'appairage.
+**Nouveautés**
+- LocalDevVPN ne marche qu'en Wi‑Fi : GPS Local suit maintenant l'état du réseau. Sans Wi‑Fi, démarrer affiche « Connexion impossible : Wi‑Fi requis » avec un bouton **Réglages Wi‑Fi**.
+- Si la connexion à l'iPhone se perd hors Wi‑Fi, la carte affiche « en attente du Wi‑Fi » et la simulation **reprend toute seule** dès que le Wi‑Fi revient.
+- Réglages › Connexion : état du réseau, réglages Wi‑Fi, autorisations.
 
 **Correction**
-- iPhone verrouillé, GPS Local ne pouvait pas relire le fichier d'appairage et ne se reconnectait pas avant le déverrouillage. Il le garde maintenant en mémoire pendant la simulation ; le fichier reste protégé comme avant.
+- Plus d'essais de reconnexion inutiles toutes les 30 secondes quand l'iPhone n'est pas en Wi‑Fi.
 
-**Installation** : `GPSLocal.ipa` avec [Sideload Local](https://github.com/y331z/sideload-local), Sideloadly ou AltStore. Nécessite **LocalDevVPN** connecté (10.7.0.1).
+**Installation** : `GPSLocal.ipa` avec [Sideload Local](https://github.com/y331z/sideload-local), Sideloadly ou AltStore. Nécessite le **Wi‑Fi** et **LocalDevVPN** connecté (10.7.0.1).

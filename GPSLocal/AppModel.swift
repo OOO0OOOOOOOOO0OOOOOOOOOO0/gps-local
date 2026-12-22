@@ -17,6 +17,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var history: [Place] = PlaceStore.load("history")
     /// Notes de la mise à jour qui vient d'être installée.
     @Published var whatsNew: WhatsNew?
+    /// Fenêtre « Connexion impossible : Wi‑Fi requis ».
+    @Published var wifiPrompt = false
+    /// Simulation en cours mais connexion perdue sans Wi‑Fi : elle reprend au retour du Wi‑Fi.
+    @Published private(set) var waitingWiFi = false
+    private var wifiObserver: NSObjectProtocol?
 
     init() {
         // Premier lancement d'une version plus récente : on montre ses notes, une seule fois.
@@ -30,6 +35,15 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "rpPort")
         }
         UserDefaults.standard.set(now, forKey: "lastSeenVersion")
+        // Le Wi‑Fi revient : on relance une simulation coupée.
+        _ = NetworkMonitor.shared
+        wifiObserver = NotificationCenter.default.addObserver(forName: .wifiCameBack, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isActive, self.waitingWiFi else { return }
+                self.append("Wi‑Fi revenu : reprise de la simulation…")
+                await self.refreshNow()
+            }
+        }
         let os = ProcessInfo.processInfo.operatingSystemVersion
         append("──── démarrage (GPS Local \(now), iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)) ────")
     }
@@ -154,7 +168,15 @@ final class AppModel: ObservableObject {
                     append("Connexion perdue (\(error.localizedDescription)), reconnexion…") // puis on repart de zéro ci-dessous
                 }
             }
+            // LocalDevVPN ne marche qu'en Wi‑Fi : inutile d'essayer sans.
+            guard NetworkMonitor.shared.wifi else {
+                append("Erreur : " + WiFi.required)
+                errorMessage = WiFi.required
+                wifiPrompt = true
+                return
+            }
             try await connectAndStart(pairing)
+            waitingWiFi = false
             isActive = true
             activePairing = pairing
             keepAlive.start()
@@ -236,6 +258,7 @@ final class AppModel: ObservableObject {
         await simulator.stop()
         keepAlive.stop()
         isActive = false
+        waitingWiFi = false
         activePairing = nil
         isBusy = false
         errorMessage = nil
@@ -264,6 +287,13 @@ final class AppModel: ObservableObject {
         do {
             try await simulator.update(latitude: latitude, longitude: longitude)
         } catch {
+            // Sans Wi‑Fi, LocalDevVPN ne marche pas : on attend le Wi‑Fi au lieu d'essayer toutes les 30 s.
+            guard NetworkMonitor.shared.wifi else {
+                if !waitingWiFi { append("Connexion perdue (\(error.localizedDescription)) : en attente du Wi‑Fi.") }
+                waitingWiFi = true
+                errorMessage = WiFi.waiting
+                return
+            }
             append("Connexion perdue (\(error.localizedDescription)), reconnexion…")
             guard let pairing = activePairing ?? PairingStore.load() else {
                 append("Erreur : fichier d'appairage illisible, pas de reconnexion possible. Nouvel essai dans 30 s.")
@@ -274,6 +304,7 @@ final class AppModel: ObservableObject {
             do {
                 try await connectAndStart(pairing)
                 errorMessage = nil
+                waitingWiFi = false
                 append("Reconnecté.")
             } catch {
                 await simulator.disconnect()

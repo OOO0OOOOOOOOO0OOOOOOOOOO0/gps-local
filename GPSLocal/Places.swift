@@ -95,6 +95,11 @@ struct ReleaseNote: Identifiable {
 /// À compléter à chaque version : nouveautés, et corrections seulement s'il y en a.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.3.6",
+                    new: ["Détection du Wi‑Fi : sans Wi‑Fi, fenêtre « Connexion impossible » avec un bouton Réglages Wi‑Fi.",
+                          "Simulation coupée sans Wi‑Fi : elle reprend toute seule dès que le Wi‑Fi revient.",
+                          "Réglages › Connexion : état du réseau et accès aux réglages Wi‑Fi."],
+                    fixes: ["Plus d'essais inutiles toutes les 30 s quand l'iPhone n'est pas en Wi‑Fi."]),
         ReleaseNote(version: "1.3.5",
                     new: ["Le journal est gardé après la fermeture de l'app, avec la cause des coupures. Tu peux le partager ou l'effacer dans Réglages › Journal."],
                     fixes: ["Si la connexion saute pendant que l'iPhone est verrouillé, GPS Local peut se reconnecter sans attendre le déverrouillage."]),
